@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "project": "slim-pm",
+  "updatedAt": "2026-11-29T18:40:27+08:00",
+  "tasks": [
+    {
+      "id": "P1",
+      "parent": null,
+      "title": "Setup & Scope Alignment",
+      "status": null,
+      "note": "Lock project boundaries and establish minimal runnable skeleton"
+    },
+    {
+      "id": "P1.1",
+      "parent": "P1",
+      "title": "Define scope, acceptance gates & deferred items",
+      "status": "done",
+      "priority": "P0",
+      "note": "overview.md (<=80 lines), decisions.md & P2-P4 roadmap locked"
+    },
+    {
+      "id": "P1.2",
+      "parent": "P1",
+      "title": "Verify build, typecheck & baseline smoke test",
+      "status": "done",
+      "priority": "P1",
+      "dependsOn": [
+        "P1.1"
+      ],
+      "note": "Verified node --check scripts/pm.mjs and pm.mjs CLI smoke test"
+    },
+    {
+      "id": "P2",
+      "parent": null,
+      "title": "CLI Packaging & npx slim-pm install",
+      "status": null,
+      "note": "Zero-dep npm package and multi-agent installer"
+    },
+    {
+      "id": "P2.1",
+      "parent": "P2",
+      "title": "Create zero-dependency package.json & bin entry",
+      "status": "done",
+      "note": "Created zero-dep package.json; verified npm pack --dry-run whitelist",
+      "priority": "P0"
+    },
+    {
+      "id": "P2.2",
+      "parent": "P2",
+      "title": "Implement slim-pm install command",
+      "status": "done",
+      "note": "Implemented install (auto/agents/claude/cursor/all, global/force/dry-run); verified E2E",
+      "priority": "P0",
+      "dependsOn": [
+        "P2.1"
+      ]
+    },
+    {
+      "id": "P2.3",
+      "parent": "P2",
+      "title": "Add --help, --version & flag parsing hygiene",
+      "status": "done",
+      "note": "Added --help/-h, --version/-v, --key=val & bool flag parsing; verified CLI",
+      "priority": "P1",
+      "dependsOn": [
+        "P2.1"
+      ]
+    },
+    {
+      "id": "P3",
+      "parent": null,
+      "title": "Docs & Automated Test Suite",
+      "status": null,
+      "note": "Bilingual docs, 2-step quickstart & node:test suite"
+    },
+    {
+      "id": "P3.1",
+      "parent": "P3",
+      "title": "Rewrite concise README.md & add README.zh-CN.md",
+      "status": "done",
+      "note": "Rewrote concise README.md (2-step Quickstart) & added README.zh-CN.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P2.2"
+      ]
+    },
+    {
+      "id": "P3.2",
+      "parent": "P3",
+      "title": "Sync SKILL.md for npx slim-pm & install workflow",
+      "status": "done",
+      "note": "Synced SKILL.md for npx slim-pm workflow while keeping concise",
+      "priority": "P1",
+      "dependsOn": [
+        "P2.2"
+      ]
+    },
+    {
+      "id": "P3.3",
+      "parent": "P3",
+      "title": "Add node:test automated test suite & cycle guard",
+      "status": "done",
+      "note": "Added dep-cycle/ancestor guard & node:test suite (all passing)",
+      "priority": "P1",
+      "dependsOn": [
+        "P2.2",
+        "P2.3"
+      ]
+    },
+    {
+      "id": "P4",
+      "parent": null,
+      "title": "Release & CI Preparation",
+      "status": null,
+      "note": "GitHub Actions CI, cleanup & public release"
+    },
+    {
+      "id": "P4.1",
+      "parent": "P4",
+      "title": "Add GitHub Actions CI workflow",
+      "status": "done",
+      "note": "Added .github/workflows/ci.yml (Node 18/20/22 on ubuntu/windows); verified local checks",
+      "priority": "P2",
+      "dependsOn": [
+        "P3.3"
+      ]
+    },
+    {
+      "id": "P4.2",
+      "parent": "P4",
+      "title": "Pre-release cleanup & GitHub/npm release check",
+      "status": "done",
+      "note": "Deleted BOOTSTRAP.md, tracked docs/project in git, verified tests & npm pack",
+      "priority": "P2",
+      "dependsOn": [
+        "P3.1",
+        "P3.2",
+        "P3.3",
+        "P4.1"
+      ]
+    },
+    {
+      "id": "P4.3",
+      "parent": "P4",
+      "title": "Check npm package name & complete package.json publish metadata",
+      "status": "done",
+      "note": "Locked npm name slim-pm, added zevsol repo/author & publishConfig registry; updated READMEs",
+      "priority": "P1",
+      "dependsOn": [
+        "P4.1"
+      ]
+    },
+    {
+      "id": "P4.4",
+      "parent": "P4",
+      "title": "Publish GitHub repo & npm package (or npx github fallback)",
+      "status": "doing",
+      "note": "Pushing GitHub repo zevsol/slim-pm; npm publish will run via P4.5 Action",
+      "priority": "P2",
+      "dependsOn": [
+        "P4.2",
+        "P4.3"
+      ]
+    },
+    {
+      "id": "P4.5",
+      "parent": "P4",
+      "title": "Add GitHub Actions npm publish workflow (v* tag)",
+      "status": "todo",
+      "note": "Add .github/workflows/publish.yml on v* tag with tests & npm publish --provenance",
+      "priority": "P1",
+      "dependsOn": [
+        "P4.1",
+        "P4.3"
+      ]
+    },
+    {
+      "id": "P5",
+      "parent": null,
+      "title": "Data Model Light Extension & Web UI Refactor",
+      "status": null,
+      "note": "Add tags/doc, edit/remove/list filters, and Linear-style Web UI"
+    },
+    {
+      "id": "P5.1",
+      "parent": "P5",
+      "title": "Extend data model (tags, doc) & backward-compatible Markmap",
+      "status": "todo",
+      "note": "Optional tags[] & doc on tasks; backward-compatible load, validate & Markmap tags",
+      "priority": "P0"
+    },
+    {
+      "id": "P5.2",
+      "parent": "P5",
+      "title": "Add CLI edit, remove & list --tag/--search",
+      "status": "todo",
+      "note": "edit <id>, safe remove <id> [--force], list --tag/--search; sync SKILL.md & help",
+      "priority": "P0",
+      "dependsOn": [
+        "P5.1"
+      ]
+    },
+    {
+      "id": "P5.3",
+      "parent": "P5",
+      "title": "Refactor Web UI (Linear-style console, views, filters & drawer)",
+      "status": "todo",
+      "note": "Single-file stdlib UI: 3 views, collapsible stages, status pill, detail drawer, theme toggle",
+      "priority": "P0",
+      "dependsOn": [
+        "P5.2"
+      ]
+    },
+    {
+      "id": "P5.4",
+      "parent": "P5",
+      "title": "Verify legacy compat, CLI CRUD, UI flows & add tests",
+      "status": "todo",
+      "note": "Cover legacy tasks.json, edit/remove/tag/search CLI, UI APIs & browser smoke verification",
+      "priority": "P1",
+      "dependsOn": [
+        "P5.1",
+        "P5.2",
+        "P5.3"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "project": "{{PROJECT}}",
+  "updatedAt": "{{UPDATED_AT}}",
+  "tasks": [
+    {
+      "id": "P1",
+      "parent": null,
+      "title": "Setup & Scope Alignment",
+      "status": null,
+      "note": "Lock project boundaries and establish minimal runnable skeleton"
+    },
+    {
+      "id": "P1.1",
+      "parent": "P1",
+      "title": "Define scope, acceptance gates & deferred items",
+      "status": "todo",
+      "priority": "P0",
+      "note": "Fill overview.md with real goals and non-goals"
+    },
+    {
+      "id": "P1.2",
+      "parent": "P1",
+      "title": "Verify build, typecheck & baseline smoke test",
+      "status": "todo",
+      "priority": "P1",
+      "dependsOn": ["P1.1"],
+      "note": "Confirm clean dev loop before feature work"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+---
+name: slim-pm
+description: Zero-dependency, local-first AI project management & doc-guard skill. Use when initializing a lightweight project doc structure, querying the next unblocked task (`pm.mjs next`), adding/splitting/updating prioritized tasks (`tasks.json` + auto-generated Markmap), routing QA findings, or guarding against spec bloat and scope conflicts. Skip for trivial one-line bug fixes or pure internal refactors.
+---
+
+# slim-pm: Lightweight PM & Doc Guard
+
+Keep context windows clean, prevent spec bloat, and maintain one shared source of truth between AI agents and humans.
+
+## 1. Read Less, Save Tokens
+
+1. Run `node <skill-dir>/scripts/pm.mjs next --json` before starting work to get the next unblocked task without reading full backlogs.
+2. Read only `docs/project/overview.md` and the single contract/note relevant to the current task.
+3. Never scan `docs/_archive/` or `docs/source/` unless the user explicitly points to a legacy section.
+4. Trivial bug fixes or pure internal refactors do **not** require touching `decisions.md` or creating new tasks.
+
+## 2. Single-Source Routing & Line Caps
+
+| Artifact | Purpose & Hard Cap | Script / Rule |
+|---|---|---|
+| `docs/project/overview.md` | Goals, stack, stage gates, non-goals (<= 80 lines) | Sync when scope or gates change |
+| `docs/project/decisions.md` | Append-only ADR log (4 lines per entry, no status!) | Append decision; add `Linked Task: <id>` if follow-up needed |
+| `docs/project/tasks.json` | **Single source** for status, priority (`P0/P1/P2`) & deps | Mutate only via `pm.mjs` |
+| `docs/project/roadmap.markmap.md` | Auto-generated Markmap mindmap | **Never edit by hand**; rebuilt by `pm.mjs` |
+| `docs/project/notes/<id>.md` | Scratch notes for an active `doing` task (<= 50 lines) | Create on demand; never pre-create for `todo` |
+
+### Key CLI Commands (`node <skill-dir>/scripts/pm.mjs <cmd>`)
+> If installed via npm, you can also invoke any command as `npx slim-pm <cmd>`.
+
+- `init [--project "<name>"]`: Initialize `docs/project/` from starter templates.
+- `next [--json]`: Show unblocked `doing`/`todo` leaf tasks sorted by `doing -> P0 > P1 > P2`.
+- `list [todo|doing|done|blocked|dropped] [--priority P0|P1|P2]`: Print the full task tree.
+- `add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--note "..."]`: Add child task with auto-incremented ID (`P2.1` -> `P2.2`).
+- `set <id> <todo|doing|done|blocked|dropped> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."]`: Update leaf task & rebuild Markmap.
+- `split <id> "<sub1>" "<sub2>"`: Convert a coarse task into numbered subtasks.
+- `ui [--port 4173]`: Launch the zero-dependency local web console.
+
+## 3. QA-to-Task Routing
+
+- **Small bug in current `doing` task**: Fix immediately in-place; do **not** pollute `tasks.json`.
+- **Deferred QA item / new idea**: Route into `tasks.json` under its matching parent node via `pm.mjs add` with `P0` (blocker), `P1` (stage must-have), or `P2` (deferred polish). Never maintain a second todo table.
+
+## 4. Boundary Guard (Stop & Propose Options)
+
+Stop and ask the user before editing if any of these occur:
+1. **Invariant / Contract Conflict** with existing rules or accepted behavior.
+2. **Scope Creep** touching explicitly deferred items in `overview.md`.
+3. **Undefined High-Cost Rule** not covered in `overview.md`.
+4. **Line-Cap Overflow** (`overview.md > 80`, contract spec `> 150`, or `notes/<id>.md > 50`).
+
+Use this concise format:
+```text
+[Boundary Guard · <Conflict/Scope/Undefined/Cap>]
+Issue: <1-sentence blocker & affected file>
+Option A (Recommended): <lighter approach + trade-off>
+Option B: <heavier approach + cost>
+Confirm A or B before updating docs and tasks.
+```
+
+## 5. Hygiene
+
+- Keep `tasks.json` notes concise (`what + boundary + how to verify`, ~30-60 chars).
+- Never mark a task `done` without running real build/typecheck/tests and observing output.

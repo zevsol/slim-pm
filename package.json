@@ -1,0 +1,49 @@
+{
+  "name": "slim-pm",
+  "version": "0.1.0",
+  "description": "Zero-dependency, local-first project management + Doc Guard for AI Coding Agents.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Zev (https://github.com/zevsol)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zevsol/slim-pm.git"
+  },
+  "homepage": "https://github.com/zevsol/slim-pm#readme",
+  "bugs": {
+    "url": "https://github.com/zevsol/slim-pm/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
+  "bin": {
+    "slim-pm": "./scripts/pm.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {},
+  "files": [
+    "SKILL.md",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "scripts/",
+    "resources/"
+  ],
+  "scripts": {
+    "check": "node --check scripts/pm.mjs",
+    "test": "node --test",
+    "pm": "node scripts/pm.mjs"
+  },
+  "keywords": [
+    "ai",
+    "agent",
+    "skill",
+    "project-management",
+    "markmap",
+    "zero-dependency",
+    "local-first",
+    "cli"
+  ]
+}
