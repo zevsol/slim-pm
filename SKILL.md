@@ -28,6 +28,7 @@ Keep context windows clean, prevent spec bloat, and maintain one shared source o
 > If installed via npm, you can also invoke any command as `npx slim-pm <cmd>`.
 
 - `init [--project "<name>"]`: Initialize `docs/project/` from starter templates.
+- `doctor [--json] [--strict] [--root <path>] [--dir <subpath>]`: Run read-only task validation, document link, line cap, decision ID, and Markmap sync checks. Warnings exit successfully by default; `--strict` treats warnings as failures.
 - `next [--json]`: Show unblocked `doing`/`todo` leaf tasks sorted by `doing -> P0 > P1 > P2`; JSON includes an assigned leaf's `assignee`.
 - `list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag <tag>] [--assignee <name>] [--search <kw>]`: Print filtered task tree.
 - `add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--tags a,b] [--doc "..."] [--note "..."] [--assignee <name|none>]`: Add child task (`P2.1` -> `P2.2`).

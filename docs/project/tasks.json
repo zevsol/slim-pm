@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-02T15:08:53.348+08:00",
+  "updatedAt": "2026-12-02T15:25:54.658+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -222,7 +222,7 @@
       "parent": "P4",
       "title": "将 .qoder 本地配置目录加入 .gitignore",
       "status": "review",
-      "note": "已忽略 .qoder/ 且保留本地文件；check-ignore、build、语法检查、29/29 测试与 npm pack 通过",
+      "note": "已忽略 .qoder/ 且保留本地文件；check-ignore、build、语法检查、35/35 测试、doctor 与 npm pack 通过",
       "priority": "P2",
       "tags": [
         "workflow"
@@ -474,8 +474,8 @@
       "id": "P8.2",
       "parent": "P8",
       "title": "新增 pm.mjs doctor 命令行 Doc Guard 全面体检",
-      "status": "todo",
-      "note": "只读检查 tasks/行数上限/doc断链/decisions/markmap，支持 --json/--strict；详见 p8-2.md",
+      "status": "done",
+      "note": "Human review complete; verified 35 tests, build, syntax, package dry-run and green CI on Node 18/20/22 Linux/Windows",
       "priority": "P1",
       "tags": [
         "core",
