@@ -731,7 +731,7 @@ function applySetNote(paths, data, id, note) {
   return saveAndBuild(paths, data);
 }
 
-function applyAddTask(paths, data, parentArg, title, opts = {}) {
+function appendTask(data, parentArg, title, opts = {}) {
   const cleanTitle = typeof title === "string" ? title.trim() : "";
   if (!cleanTitle) throw new Error("Task title cannot be empty.");
   const parentId = !parentArg || parentArg === "root" ? null : parentArg;
@@ -771,8 +771,221 @@ function applyAddTask(paths, data, parentArg, title, opts = {}) {
   if (opts.fold) newTask.fold = true;
 
   insertAfterSubtree(data.tasks, parentId, newTask);
+  return newTask;
+}
+
+function applyAddTask(paths, data, parentArg, title, opts = {}) {
+  const newTask = appendTask(data, parentArg, title, opts);
   const tree = saveAndBuild(paths, data);
   return { newTask, tree };
+}
+
+function detectImportFormat(source, raw, formatFlag) {
+  const format = String(formatFlag === undefined ? "auto" : formatFlag).trim().toLowerCase();
+  if (!["auto", "md", "json"].includes(format)) {
+    throw new Error(`Invalid format "${formatFlag}". Allowed: auto, md, json`);
+  }
+  if (format !== "auto") return format;
+  const extension = source === "-" ? "" : path.extname(source).toLowerCase();
+  if (extension === ".json") return "json";
+  if (extension === ".md" || extension === ".markdown") return "md";
+  const clean = raw.replace(/^\uFEFF/, "").trimStart();
+  return clean.startsWith("[") || clean.startsWith("{") ? "json" : "md";
+}
+
+function replaceOutsideInlineCode(text, pattern, replacement) {
+  let output = "";
+  let plainStart = 0;
+  let cursor = 0;
+  while (cursor < text.length) {
+    const openStart = text.indexOf("`", cursor);
+    if (openStart < 0) break;
+    let openEnd = openStart + 1;
+    while (text[openEnd] === "`") openEnd++;
+    const delimiterLength = openEnd - openStart;
+    let searchFrom = openEnd;
+    let closeStart = -1;
+    let closeEnd = -1;
+    while (searchFrom < text.length) {
+      const candidate = text.indexOf("`", searchFrom);
+      if (candidate < 0) break;
+      let candidateEnd = candidate + 1;
+      while (text[candidateEnd] === "`") candidateEnd++;
+      if (candidateEnd - candidate === delimiterLength) {
+        closeStart = candidate;
+        closeEnd = candidateEnd;
+        break;
+      }
+      searchFrom = candidateEnd;
+    }
+    if (closeStart < 0) {
+      cursor = openEnd;
+      continue;
+    }
+    output += text.slice(plainStart, openStart).replace(pattern, replacement);
+    output += text.slice(openStart, closeEnd);
+    plainStart = closeEnd;
+    cursor = closeEnd;
+  }
+  return output + text.slice(plainStart).replace(pattern, replacement);
+}
+
+function parseMarkdownImport(raw) {
+  const roots = [];
+  const stack = [];
+  let fence = null;
+  const lines = raw.replace(/^\uFEFF/, "").split(/\r?\n/);
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (fence) {
+      const closing = /^[ ]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
+      if (closing && closing[1][0] === fence.marker && closing[1].length >= fence.length) fence = null;
+      continue;
+    }
+    const opening = /^[ ]{0,3}(`{3,}|~{3,})/.exec(line);
+    if (opening) {
+      fence = { marker: opening[1][0], length: opening[1].length };
+      continue;
+    }
+    if (/^[ ]{0,3}#{1,6}(?:[ \t]+|$)/.test(line)) {
+      stack.length = 0;
+      continue;
+    }
+    const match = /^([ \t]*)- \[([ xX])\][ \t]*(.*)$/.exec(line);
+    if (!match) continue;
+    const indent = match[1].replace(/\t/g, "    ").length;
+    let text = match[3].trim();
+    const priorities = [];
+    text = replaceOutsideInlineCode(text, /(^|[ \t])\[P([012])\](?=$|[ \t])/gi, (whole, prefix, priority) => {
+      priorities.push(`P${priority}`);
+      return prefix;
+    });
+    if (new Set(priorities).size > 1) {
+      throw new Error(`Markdown line ${index + 1} has multiple conflicting priorities.`);
+    }
+    const tags = [];
+    text = replaceOutsideInlineCode(text, /(^|[ \t])#([\p{L}\p{N}_-]+)(?=$|[ \t])/gu, (whole, prefix, tag) => {
+      if (/^\d+$/.test(tag)) return whole;
+      tags.push(tag);
+      return prefix;
+    });
+    const title = text.replace(/\s+/g, " ").trim();
+    if (!title) throw new Error(`Markdown line ${index + 1} has an empty task title.`);
+    const node = {
+      title,
+      status: match[2] === " " ? "todo" : "done",
+      priority: priorities[0],
+      tags,
+      children: []
+    };
+    while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop();
+    if (stack.length === 0) roots.push(node);
+    else stack[stack.length - 1].node.children.push(node);
+    stack.push({ indent, node });
+  }
+  if (roots.length === 0) throw new Error("No Markdown checkbox tasks found.");
+  return roots;
+}
+
+function parseJsonImport(raw) {
+  let parsed;
+  try {
+    parsed = JSON.parse(raw.replace(/^\uFEFF/, ""));
+  } catch (err) {
+    throw new Error(`Invalid import JSON: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const items = Array.isArray(parsed) ? parsed : parsed && typeof parsed === "object" && Array.isArray(parsed.tasks) ? parsed.tasks : null;
+  if (!items) throw new Error("JSON import must be an array or an object with a tasks array.");
+  if (items.length === 0) throw new Error("JSON import contains no tasks.");
+
+  function parseNode(item, location) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error(`${location} must be a task object.`);
+    }
+    if (typeof item.title !== "string" || !item.title.trim()) {
+      throw new Error(`${location}.title must be a non-empty string.`);
+    }
+    if (item.children !== undefined && !Array.isArray(item.children)) {
+      throw new Error(`${location}.children must be an array.`);
+    }
+    const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+    if (item.status === null && !hasChildren) {
+      throw new Error(`${location}.status must not be null for a leaf task.`);
+    }
+    if (item.status !== undefined && item.status !== null && typeof item.status !== "string") {
+      throw new Error(`${location}.status must be a string, or null for a parent with children.`);
+    }
+    const status = typeof item.status === "string" ? item.status.trim() : "todo";
+    if (!VALID_STATUSES.includes(status)) {
+      throw new Error(`${location}.status is invalid: ${item.status}`);
+    }
+    for (const field of ["priority", "doc"]) {
+      if (item[field] !== undefined && item[field] !== null && typeof item[field] !== "string") {
+        throw new Error(`${location}.${field} must be a string or null.`);
+      }
+    }
+    for (const field of ["tags", "dependsOn"]) {
+      const value = item[field];
+      if (value === undefined || value === null) continue;
+      if (typeof value === "string") continue;
+      if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
+        throw new Error(`${location}.${field} must be a string, a string array, or null.`);
+      }
+    }
+    if (item.note !== undefined && item.note !== null && typeof item.note !== "string") {
+      throw new Error(`${location}.note must be a string or null.`);
+    }
+    return {
+      title: item.title.trim(),
+      status,
+      priority: item.priority,
+      tags: item.tags,
+      doc: item.doc,
+      dependsOn: item.dependsOn,
+      note: item.note,
+      children: (item.children || []).map((child, index) => parseNode(child, `${location}.children[${index}]`))
+    };
+  }
+
+  return items.map((item, index) => parseNode(item, `tasks[${index}]`));
+}
+
+function applyImportTasks(paths, data, parentArg, roots, opts = {}) {
+  const created = [];
+  function appendNode(node, parentId, depth) {
+    const itemDoc = normalizeDoc(node.doc);
+    const doc = depth === 0 && !itemDoc ? opts.doc : node.doc;
+    const newTask = appendTask(data, parentId, node.title, {
+      status: node.status,
+      priority: node.priority,
+      depends: node.dependsOn,
+      tags: node.tags,
+      doc,
+      note: node.note
+    });
+    const previewTask = {
+      id: newTask.id,
+      title: newTask.title,
+      depth,
+      status: newTask.status,
+      priority: newTask.priority || null,
+      tags: [...(newTask.tags || [])],
+      doc: newTask.doc || null
+    };
+    created.push(previewTask);
+    for (const child of node.children) appendNode(child, newTask.id, depth + 1);
+    previewTask.status = newTask.status;
+  }
+  for (const root of roots) appendNode(root, parentArg, 0);
+  validateData(data);
+  const summary = {
+    dryRun: Boolean(opts.dryRun),
+    parent: parentArg === "root" ? null : parentArg,
+    count: created.length,
+    tasks: created.map(({ id, title, depth }) => ({ id, title, depth }))
+  };
+  if (opts.dryRun) return { summary, preview: created, tree: null };
+  return { summary, preview: created, tree: saveAndBuild(paths, data) };
 }
 
 function applyEditTask(paths, data, id, opts = {}) {
@@ -1829,6 +2042,8 @@ Commands:
       Print the task tree (supports combinable filters).
   add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--tags a,b] [--doc "..."] [--note "..."] [--assignee <name|none>] [--expected-updated-at <iso>] [--fold]
       Add a child task with auto-incremented ID.
+  import <file|-> --parent <parentId|root> [--format auto|md|json] [--doc <path>] [--dry-run] [--json] [--expected-updated-at <iso>]
+      Import generic Markdown checkboxes or JSON tasks with stdin and dry-run support.
   edit <id> [--title "..."] [--status ...] [--priority P0|P1|P2|none] [--depends a,b|none] [--tags a,b|none] [--doc "...|none"] [--note "..."] [--assignee <name|none>] [--expected-updated-at <iso>] [--fold|--unfold]
       Edit task fields (works on both parent and leaf tasks).
   remove <id> [--force] [--expected-updated-at <iso>]
@@ -2187,6 +2402,46 @@ async function main() {
       return;
     }
 
+    if (cmd === "import") {
+      const [source, extra] = positionals;
+      const parentArg = flags.parent === undefined ? "" : String(flags.parent).trim();
+      if (!source || extra !== undefined || !parentArg) {
+        fail("Usage: pm.mjs import <file|-> --parent <parentId|root> [--format auto|md|json] [--doc <path>] [--dry-run] [--json] [--expected-updated-at <iso>]");
+      }
+      let raw = "";
+      if (source === "-") {
+        process.stdin.setEncoding("utf8");
+        for await (const chunk of process.stdin) raw += chunk;
+      } else {
+        raw = fs.readFileSync(path.resolve(source), "utf8");
+      }
+      if (!raw.replace(/^\uFEFF/, "").trim()) fail("Import input is empty.");
+      const format = detectImportFormat(source, raw, flags.format);
+      const roots = format === "json" ? parseJsonImport(raw) : parseMarkdownImport(raw);
+      const data = loadData(paths);
+      checkExpectedVersion(data, flags["expected-updated-at"]);
+      const { summary, preview, tree } = applyImportTasks(paths, data, parentArg, roots, {
+        doc: flags.doc,
+        dryRun: Boolean(flags["dry-run"])
+      });
+      if (flags.json) {
+        console.log(JSON.stringify(summary));
+        return;
+      }
+      const tag = summary.dryRun ? "[slim-pm][dry-run]" : "[slim-pm]";
+      const action = summary.dryRun ? "Import preview" : "Imported";
+      const progress = tree ? ` Progress: ${tree.projectDone}/${tree.projectTotal}` : "";
+      console.log(`${tag} ${action} ${summary.count} task(s).${progress}`);
+      for (const task of preview) {
+        const status = task.status ?? "null";
+        const priority = task.priority || "-";
+        const tags = task.tags.length > 0 ? task.tags.map((item) => `#${item}`).join(",") : "-";
+        const doc = task.doc || "-";
+        console.log(`${"  ".repeat(task.depth + 1)}${task.id} ${task.title} [status=${status} priority=${priority} tags=${tags} doc=${doc}]`);
+      }
+      return;
+    }
+
     if (cmd === "edit") {
       const [id] = positionals;
       if (!id) {
@@ -2260,7 +2515,7 @@ async function main() {
       return;
     }
 
-    fail(`Unknown command "${cmd}". Available: install, init, doctor, next, build, list, set, add, edit, remove, split, ui`);
+    fail(`Unknown command "${cmd}". Available: install, init, doctor, next, build, list, set, add, import, edit, remove, split, ui`);
   } catch (err) {
     fail(err instanceof Error ? err.message : String(err));
   }
