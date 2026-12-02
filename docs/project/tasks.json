@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-02T15:02:03.653+08:00",
+  "updatedAt": "2026-12-02T15:25:54.658+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -207,8 +207,8 @@
       "id": "P4.8",
       "parent": "P4",
       "title": "规范 AI 交付默认流转为 review（AGENTS.md、SKILL.md、Next 提示词、DEC-011）",
-      "status": "review",
-      "note": "Synced review-first AI handoff across AGENTS.md, SKILL.md, overview, DEC-011 & UI Next prompt; 26/26 tests pass",
+      "status": "done",
+      "note": "用户批准完成；review-first 交接规则已同步并通过验证",
       "priority": "P0",
       "tags": [
         "workflow",
@@ -216,6 +216,17 @@
         "ui"
       ],
       "doc": "DEC-011"
+    },
+    {
+      "id": "P4.9",
+      "parent": "P4",
+      "title": "将 .qoder 本地配置目录加入 .gitignore",
+      "status": "review",
+      "note": "已忽略 .qoder/ 且保留本地文件；check-ignore、build、语法检查、35/35 测试、doctor 与 npm pack 通过",
+      "priority": "P2",
+      "tags": [
+        "workflow"
+      ]
     },
     {
       "id": "P5",
@@ -449,8 +460,8 @@
       "id": "P8.1",
       "parent": "P8",
       "title": "多 AI 并发写盘防覆盖（乐观并发校验与可选认领人 assignee）",
-      "status": "review",
-      "note": "并发校验与 assignee 完成，合入 PR #4 底座并修复审查反馈；build、语法检查、29/29 测试、npm pack 通过，待人工审查",
+      "status": "done",
+      "note": "用户批准完成；乐观并发与 assignee 已通过 build、测试及 npm pack 验证",
       "priority": "P1",
       "tags": [
         "core",
