@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -152,6 +154,29 @@ test("set updates leaf tasks, rejects parent/invalid input, and auto-folds compl
   });
 });
 
+test("review is incomplete, excluded from next, and keeps dependent tasks locked until done", () => {
+  withTempDir((tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Review Status Test"]);
+    runCli(["add", "P1", "Task under review", "--id", "P1.3", "--root", tmp, "--status", "review", "--priority", "P0"]);
+    runCli(["add", "P1", "Wait for review", "--id", "P1.4", "--root", tmp, "--depends", "P1.3", "--priority", "P0"]);
+
+    const task = readTasks(tmp).tasks.find((item) => item.id === "P1.3");
+    assert.equal(task.status, "review");
+    const nextBeforeReview = runCliJson(["next", "--root", tmp, "--json"]);
+    assert.equal(nextBeforeReview.progress, "0/4");
+    assert.equal(nextBeforeReview.ready.some((item) => item.id === "P1.3"), false);
+    assert.equal(nextBeforeReview.ready.some((item) => item.id === "P1.4"), false);
+    assert.match(runCli(["list", "review", "--root", tmp]), /Task under review/);
+
+    const markmap = fs.readFileSync(path.join(tmp, "docs", "project", "roadmap.markmap.md"), "utf8");
+    assert.match(markmap, /🔍 \*\*P1\.3\*\*/);
+
+    runCli(["set", "P1.3", "done", "--root", tmp]);
+    const nextAfterApproval = runCliJson(["next", "--root", tmp, "--json"]);
+    assert.equal(nextAfterApproval.ready.some((item) => item.id === "P1.4"), true);
+  });
+});
+
 test("split converts leaf into numbered subtasks and rejects < 2 titles", () => {
   withTempDir((tmp) => {
     runCli(["init", "--root", tmp, "--project", "Split Test"]);
@@ -255,18 +280,28 @@ test("install supports dry-run, all targets, idempotency, --force, auto detectio
     fs.mkdirSync(path.join(tmp3, ".claude"), { recursive: true });
     fs.mkdirSync(tmp4, { recursive: true });
 
+    const resourceNames = fs
+      .readdirSync(path.join(REPO_ROOT, "resources"))
+      .filter((n) => !n.startsWith(".") && !n.endsWith(".tmp") && fs.statSync(path.join(REPO_ROOT, "resources", n)).isFile());
+    const expectedAll = (2 + resourceNames.length) * 2 + 1;
+
     // Dry run writes nothing
     const dry = runCliJson(["install", "--target", "all", "--root", tmp1, "--dry-run", "--json"]);
     assert.equal(dry.dryRun, true);
     assert.deepEqual(dry.targets, ["agents", "claude", "cursor"]);
-    assert.equal(dry.created.length, 11);
+    assert.equal(dry.created.length, expectedAll);
     assert.equal(fs.existsSync(path.join(tmp1, ".agents")), false);
 
     // Install all
     const inst = runCliJson(["install", "--target", "all", "--root", tmp1, "--json"]);
-    assert.equal(inst.created.length, 11);
+    assert.equal(inst.created.length, expectedAll);
     for (const filePath of inst.created) {
       assert.equal(fs.existsSync(filePath), true);
+    }
+    for (const rName of resourceNames) {
+      const srcBuf = fs.readFileSync(path.join(REPO_ROOT, "resources", rName));
+      const dstBuf = fs.readFileSync(path.join(tmp1, ".agents", "skills", "slim-pm", "resources", rName));
+      assert.equal(Buffer.compare(srcBuf, dstBuf), 0, `Copied resource ${rName} must match source`);
     }
     const mdc = fs.readFileSync(path.join(tmp1, ".cursor", "rules", "slim-pm.mdc"), "utf8");
     assert.ok(mdc.includes("alwaysApply: false"));
@@ -277,11 +312,11 @@ test("install supports dry-run, all targets, idempotency, --force, auto detectio
     const skip = runCliJson(["install", "--target", "all", "--root", tmp1, "--json"]);
     assert.equal(skip.created.length, 0);
     assert.equal(skip.updated.length, 0);
-    assert.equal(skip.skipped.length, 11);
+    assert.equal(skip.skipped.length, expectedAll);
 
     // Forced overwrite with --key=val syntax
     const forced = runCliJson(["install", "--target=all", `--root=${tmp1}`, "--force", "--json"]);
-    assert.equal(forced.updated.length, 11);
+    assert.equal(forced.updated.length, expectedAll);
 
     // Auto detection: empty non-TTY defaults to agents; .claude detected when present
     const autoEmpty = runCliJson(["install", "--target", "auto", "--root", tmp2, "--json"]);
@@ -338,7 +373,11 @@ test("ui server exposes HTML console and CRUD JSON APIs", async () => {
 
       const htmlRes = await fetch(`${baseUrl}/`);
       assert.equal(htmlRes.status, 200);
-      assert.ok((await htmlRes.text()).includes("<title>slim-pm"));
+      const htmlText = await htmlRes.text();
+      assert.ok(htmlText.includes("<title>slim-pm"));
+      const csrfMatch = /data-csrf="([a-f0-9]+)"/i.exec(htmlText);
+      assert.ok(csrfMatch, "Expected injected CSRF token in UI HTML");
+      const csrfToken = csrfMatch[1];
 
       const tasksRes = await fetch(`${baseUrl}/api/tasks`);
       assert.equal(tasksRes.status, 200);
@@ -349,7 +388,7 @@ test("ui server exposes HTML console and CRUD JSON APIs", async () => {
       const post = async (endpoint, payload) => {
         const res = await fetch(`${baseUrl}${endpoint}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-Slim-PM-Token": csrfToken },
           body: JSON.stringify(payload)
         });
         return { status: res.status, body: await res.json() };
@@ -358,6 +397,11 @@ test("ui server exposes HTML console and CRUD JSON APIs", async () => {
       const addRes = await post("/api/add", { parent: "P1", title: "UI Task", priority: "P0" });
       assert.equal(addRes.status, 200);
       assert.equal(addRes.body.projectTotal, 3);
+
+      const reviewRes = await post("/api/set", { id: "P1.3", status: "review" });
+      assert.equal(reviewRes.status, 200);
+      assert.equal(reviewRes.body.counts.review, 1);
+      assert.equal(reviewRes.body.projectDone, 0);
 
       const setRes = await post("/api/set", { id: "P1.3", status: "done", note: "Done via UI" });
       assert.equal(setRes.status, 200);
@@ -383,4 +427,663 @@ test("ui server exposes HTML console and CRUD JSON APIs", async () => {
       child.kill();
     }
   });
+});
+
+test("legacy tasks.json without tags/doc loads, runs next --json, and builds Markmap cleanly", () => {
+  withTempDir((tmp) => {
+    const projectDir = path.join(tmp, "docs", "project");
+    fs.mkdirSync(projectDir, { recursive: true });
+    writeTasks(tmp, {
+      version: 1,
+      project: "Legacy Repo",
+      updatedAt: "2026-01-01T00:00:00+08:00",
+      tasks: [
+        { id: "P1", parent: null, title: "Legacy Stage", status: null, note: "Old format" },
+        { id: "P1.1", parent: "P1", title: "Legacy Task", status: "todo", priority: "P0", note: "No tags/doc" }
+      ]
+    });
+
+    const buildOut = runCli(["build", "--root", tmp]);
+    assert.match(buildOut, /0\/1 done/);
+    const nxt = runCliJson(["next", "--root", tmp, "--json"]);
+    assert.equal(nxt.next.id, "P1.1");
+    assert.equal(nxt.next.tags, undefined);
+    assert.equal(nxt.next.doc, undefined);
+    const markmap = fs.readFileSync(path.join(projectDir, "roadmap.markmap.md"), "utf8");
+    assert.ok(markmap.includes("# Legacy Repo (`0/1`)"));
+  });
+});
+
+test("add --tags/--doc, edit, next --json, and Markmap lightweight tags/doc rendering", () => {
+  withTempDir((tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Tag Doc Test"]);
+    runCli([
+      "add",
+      "P1",
+      "Scene rendering",
+      "--root",
+      tmp,
+      "--priority",
+      "P0",
+      "--tags",
+      "scene,ui,Scene",
+      "--doc",
+      "docs/design/scene.md",
+      "--note",
+      "Check FPS"
+    ]);
+
+    const nxt = runCliJson(["next", "--root", tmp, "--json"]);
+    const p13 = nxt.ready.find((t) => t.id === "P1.3");
+    assert.deepEqual(p13.tags, ["scene", "ui"]);
+    assert.equal(p13.doc, "docs/design/scene.md");
+
+    let markmap = fs.readFileSync(path.join(tmp, "docs", "project", "roadmap.markmap.md"), "utf8");
+    assert.ok(markmap.includes("`#scene` `#ui`"));
+    assert.ok(markmap.includes("Doc: `docs/design/scene.md`"));
+
+    // Edit title, fold, and clear tags/doc with "none"
+    runCli(["edit", "P1", "--root", tmp, "--title", "Updated Stage", "--tags", "core", "--fold"]);
+    runCli(["edit", "P1.3", "--root", tmp, "--tags", "none", "--doc", "none", "--priority", "P1"]);
+    runCli(["edit", "P1", "--root", tmp, "--unfold"]);
+
+    const tasks = readTasks(tmp).tasks;
+    const p1 = tasks.find((t) => t.id === "P1");
+    const edited = tasks.find((t) => t.id === "P1.3");
+    assert.equal(p1.title, "Updated Stage");
+    assert.deepEqual(p1.tags, ["core"]);
+    assert.equal(p1.fold, undefined);
+    assert.equal(edited.tags, undefined);
+    assert.equal(edited.doc, undefined);
+    assert.equal(edited.priority, "P1");
+
+    markmap = fs.readFileSync(path.join(tmp, "docs", "project", "roadmap.markmap.md"), "utf8");
+    assert.equal(markmap.includes("Doc: `docs/design/scene.md`"), false);
+  });
+});
+
+test("remove guards against subtrees/dependents and --force cleans subtree, dependsOn, and emptied parent", () => {
+  withTempDir((tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Remove Test"]);
+    runCli(["add", "root", "Stage 2", "--root", tmp]);
+    runCli(["add", "P2", "Sub A", "--root", tmp]);
+    runCli(["add", "P2", "Sub B", "--root", tmp, "--depends", "P2.1"]);
+
+    // Parent delete without --force fails
+    const parentErr = runCliExpectFail(["remove", "P2", "--root", tmp]);
+    assert.match(parentErr, /descendant\(s\)/);
+
+    // Referenced dependency delete without --force fails
+    const depErr = runCliExpectFail(["remove", "P2.1", "--root", tmp]);
+    assert.match(depErr, /referenced in dependsOn by: P2\.2/);
+
+    // Force delete P2.1 strips P2.2.dependsOn
+    runCli(["remove", "P2.1", "--force", "--root", tmp]);
+    let tasks = readTasks(tmp).tasks;
+    const p22 = tasks.find((t) => t.id === "P2.2");
+    assert.equal(p22.dependsOn, undefined);
+
+    // Deleting last child P2.2 restores P2 back to leaf todo
+    runCli(["remove", "P2.2", "--root", tmp]);
+    tasks = readTasks(tmp).tasks;
+    const p2 = tasks.find((t) => t.id === "P2");
+    assert.equal(p2.status, "todo");
+
+    // Force delete parent subtree
+    runCli(["add", "P2", "Child 1", "--root", tmp]);
+    runCli(["remove", "P2", "--force", "--root", tmp]);
+    assert.equal(readTasks(tmp).tasks.some((t) => t.id.startsWith("P2")), false);
+  });
+});
+
+test("list supports combinable --tag and --search filters while keeping ancestor context", () => {
+  withTempDir((tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Filter Test"]);
+    runCli(["add", "root", "Frontend", "--root", tmp]);
+    runCli(["add", "P2", "Build avatar card", "--root", tmp, "--priority", "P0", "--tags", "avatar,ui", "--doc", "docs/avatar.md"]);
+    runCli(["add", "P2", "Setup audio", "--root", tmp, "--priority", "P2", "--tags", "audio"]);
+
+    const tagOut = runCli(["list", "--tag", "avatar", "--root", tmp]);
+    assert.match(tagOut, /P2 Frontend/);
+    assert.match(tagOut, /P2\.1 \[P0\] Build avatar card \[#avatar,#ui\]/);
+    assert.doesNotMatch(tagOut, /Setup audio/);
+
+    const searchOut = runCli(["list", "todo", "--priority", "P0", "--search", "avatar.md", "--root", tmp]);
+    assert.match(searchOut, /P2\.1/);
+    assert.doesNotMatch(searchOut, /P1\.1/);
+  });
+});
+
+test("ui HTML avoids native alert/confirm and new /api/edit & /api/remove endpoints work cleanly", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "UI v2 Test"]);
+
+    const child = spawn(process.execPath, [PM_SCRIPT, "ui", "--root", tmp, "--port", "0"], {
+      cwd: REPO_ROOT,
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+
+    try {
+      const baseUrl = await new Promise((resolve, reject) => {
+        let out = "";
+        let errOut = "";
+        const timer = setTimeout(() => {
+          reject(new Error(`Timed out waiting for ui v2 server. stdout=${out} stderr=${errOut}`));
+        }, 5000);
+
+        child.stdout.on("data", (chunk) => {
+          out += chunk.toString("utf8");
+          const m = /http:\/\/127\.0\.0\.1:(\d+)/.exec(out);
+          if (m) {
+            clearTimeout(timer);
+            resolve(`http://127.0.0.1:${m[1]}`);
+          }
+        });
+        child.stderr.on("data", (chunk) => {
+          errOut += chunk.toString("utf8");
+        });
+        child.on("exit", (code) => {
+          clearTimeout(timer);
+          reject(new Error(`ui server exited early (${code}). stderr=${errOut}`));
+        });
+      });
+
+      const html = await (await fetch(`${baseUrl}/`)).text();
+      const csrfMatch = /data-csrf="([a-f0-9]+)"/i.exec(html);
+      assert.ok(csrfMatch, "Expected injected CSRF token in UI HTML");
+      const csrfToken = csrfMatch[1];
+      assert.equal(/\balert\s*\(/.test(html), false, "UI HTML must not use native alert()");
+      assert.equal(/\bconfirm\s*\(/.test(html), false, "UI HTML must not use native confirm()");
+      assert.equal(html.includes("cdn.tailwindcss.com"), false, "UI HTML must not load Tailwind CDN");
+      assert.equal(html.includes("fonts.googleapis.com"), false, "UI HTML must not load Google Fonts");
+      assert.equal(html.includes("lh3.googleusercontent.com"), false, "UI HTML must not load external Google image URLs");
+      assert.equal(/https?:\/\//i.test(html), false, "UI HTML must be 100% offline with zero external HTTP URLs");
+      const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+      assert.ok(scriptMatch, "Expected inline <script> in UI HTML");
+      assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "UI inline script must parse cleanly");
+      assert.ok(html.includes("Stage"));
+      assert.ok(html.includes("Decisions"));
+
+      const logoRes = await fetch(`${baseUrl}/assets/logo`);
+      assert.equal(logoRes.status, 200);
+      assert.match(logoRes.headers.get("content-type") || "", /^image\//);
+      assert.ok((await logoRes.arrayBuffer()).byteLength > 50);
+
+      const docsRes = await fetch(`${baseUrl}/api/docs`);
+      assert.equal(docsRes.status, 200);
+      const docsJson = await docsRes.json();
+      assert.ok(docsJson.files.some((f) => f.name === "overview.md"));
+      assert.ok(docsJson.files.some((f) => f.name === "decisions.md"));
+      assert.ok(docsJson.decisions.some((d) => d.id === "DEC-001"));
+
+      const docRes = await fetch(`${baseUrl}/api/doc?file=overview.md`);
+      assert.equal(docRes.status, 200);
+      const docJson = await docRes.json();
+      assert.ok(docJson.content.includes("Project Overview"));
+
+      const traversalRes = await fetch(`${baseUrl}/api/doc?file=../../package.json`);
+      assert.equal(traversalRes.status, 400);
+
+      const post = async (endpoint, payload) => {
+        const res = await fetch(`${baseUrl}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Slim-PM-Token": csrfToken },
+          body: JSON.stringify(payload)
+        });
+        return { status: res.status, body: await res.json() };
+      };
+
+      const addRes = await post("/api/add", {
+        parent: "P1",
+        title: "UI Tag Task",
+        priority: "P0",
+        tags: ["ui", "drawer"],
+        doc: "docs/ui.md"
+      });
+      assert.equal(addRes.status, 200);
+      assert.deepEqual(addRes.body.allTags, ["drawer", "ui"]);
+      assert.equal(addRes.body.counts.todo, 3);
+
+      const editRes = await post("/api/edit", {
+        id: "P1.3",
+        title: "UI Drawer Edited",
+        status: "doing",
+        tags: ["ui"],
+        doc: "DEC-004",
+        note: "Line 1\nLine 2"
+      });
+      assert.equal(editRes.status, 200);
+      assert.equal(editRes.body.counts.doing, 1);
+      const editedNode = editRes.body.roots[0].children.find((c) => c.id === "P1.3");
+      assert.equal(editedNode.title, "UI Drawer Edited");
+      assert.equal(editedNode.doc, "DEC-004");
+      assert.deepEqual(editedNode.tags, ["ui"]);
+
+      // Removing parent without force returns 400
+      const rmFail = await post("/api/remove", { id: "P1", force: false });
+      assert.equal(rmFail.status, 400);
+
+      // Removing leaf P1.3 succeeds
+      const rmOk = await post("/api/remove", { id: "P1.3", force: true });
+      assert.equal(rmOk.status, 200);
+      assert.equal(rmOk.body.projectTotal, 2);
+    } finally {
+      child.kill();
+    }
+  });
+});
+
+test("ui exits cleanly with helpful message when an explicit --port is already in use", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Port Busy Test"]);
+    const blocker = net.createServer();
+    await new Promise((resolve) => blocker.listen(0, "127.0.0.1", resolve));
+    try {
+      const busyPort = blocker.address().port;
+      const errMsg = runCliExpectFail(["ui", "--root", tmp, "--port", String(busyPort)]);
+      assert.match(errMsg, new RegExp(`Port ${busyPort} is already in use`));
+      assert.equal(errMsg.includes("Unhandled 'error' event"), false);
+    } finally {
+      await new Promise((resolve) => blocker.close(resolve));
+    }
+  });
+});
+
+async function withUiServer(tmp, fn) {
+  const child = spawn(process.execPath, [PM_SCRIPT, "ui", "--root", tmp, "--port", "0"], {
+    cwd: REPO_ROOT,
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  try {
+    const baseUrl = await new Promise((resolve, reject) => {
+      let out = "";
+      let errOut = "";
+      const timer = setTimeout(() => {
+        reject(new Error(`Timed out waiting for ui server. stdout=${out} stderr=${errOut}`));
+      }, 5000);
+      child.stdout.on("data", (chunk) => {
+        out += chunk.toString("utf8");
+        const m = /http:\/\/127\.0\.0\.1:(\d+)/.exec(out);
+        if (m) {
+          clearTimeout(timer);
+          resolve(`http://127.0.0.1:${m[1]}`);
+        }
+      });
+      child.stderr.on("data", (chunk) => {
+        errOut += chunk.toString("utf8");
+      });
+      child.on("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`ui server exited early (${code}). stderr=${errOut}`));
+      });
+    });
+    return await fn(baseUrl);
+  } finally {
+    child.kill();
+  }
+}
+
+test("POST /api/* rejects CSRF attempts (wrong Content-Type, foreign Origin, cross-site Sec-Fetch-Site, missing/bad token) with 403", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "CSRF Guard Test"]);
+    await withUiServer(tmp, async (baseUrl) => {
+      const html = await (await fetch(`${baseUrl}/`)).text();
+      const csrfToken = /data-csrf="([a-f0-9]+)"/i.exec(html)?.[1] || "";
+      assert.ok(csrfToken.length >= 32, "Expected non-empty hex CSRF token");
+
+      const wrongCt = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain", "X-Slim-PM-Token": csrfToken },
+        body: "{}"
+      });
+      assert.equal(wrongCt.status, 403);
+
+      const foreignOrigin = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://evil.example",
+          "X-Slim-PM-Token": csrfToken
+        },
+        body: "{}"
+      });
+      assert.equal(foreignOrigin.status, 403);
+
+      const crossSite = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Sec-Fetch-Site": "cross-site",
+          "X-Slim-PM-Token": csrfToken
+        },
+        body: "{}"
+      });
+      assert.equal(crossSite.status, 403);
+
+      const missingToken = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: baseUrl,
+          "Sec-Fetch-Site": "same-origin"
+        },
+        body: "{}"
+      });
+      assert.equal(missingToken.status, 403);
+
+      const badToken = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: baseUrl,
+          "Sec-Fetch-Site": "same-origin",
+          "X-Slim-PM-Token": "0".repeat(csrfToken.length)
+        },
+        body: "{}"
+      });
+      assert.equal(badToken.status, 403);
+
+      const validSameOrigin = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: baseUrl,
+          "Sec-Fetch-Site": "same-origin",
+          "X-Slim-PM-Token": csrfToken
+        },
+        body: "{}"
+      });
+      assert.equal(validSameOrigin.status, 200);
+    });
+  });
+});
+
+test("GET /api/doc enforces safe extension allowlist and blocks symlink escapes", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Doc Security Test"]);
+    fs.writeFileSync(path.join(tmp, ".env"), "SECRET=123\n", "utf8");
+    const outsideFile = path.join(os.tmpdir(), `slim-pm-outside-${process.pid}-${Date.now()}.md`);
+    fs.writeFileSync(outsideFile, "# Secret Outside\n", "utf8");
+    let symlinkCreated = false;
+    try {
+      fs.symlinkSync(outsideFile, path.join(tmp, "docs", "project", "escape.md"));
+      symlinkCreated = true;
+    } catch (err) {
+      if (err && err.code !== "EPERM") throw err;
+    }
+
+    try {
+      await withUiServer(tmp, async (baseUrl) => {
+        assert.equal((await fetch(`${baseUrl}/api/doc?file=overview.md`)).status, 200);
+        assert.equal((await fetch(`${baseUrl}/api/doc?file=roadmap.markmap.md`)).status, 200);
+
+        const nonDocRes = await fetch(`${baseUrl}/api/doc?file=tasks.json`);
+        assert.equal(nonDocRes.status, 400);
+        const nonDocJson = await nonDocRes.json();
+        assert.match(nonDocJson.error, /unsupported document file type/i);
+
+        const envRes = await fetch(`${baseUrl}/api/doc?file=.env`);
+        assert.equal(envRes.status, 400);
+
+        if (symlinkCreated) {
+          const symRes = await fetch(`${baseUrl}/api/doc?file=escape.md`);
+          assert.equal(symRes.status, 400);
+          const symJson = await symRes.json();
+          assert.match(symJson.error, /must stay inside workspace root/i);
+        }
+      });
+    } finally {
+      fs.rmSync(outsideFile, { force: true });
+    }
+  });
+});
+
+test("ui HTML regression checks for XSS escaping, parent stage Details button, drawer guards, and Markmap isolation", () => {
+  const html = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"), "utf8");
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch, "Expected inline <script> in UI HTML");
+  assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "UI inline script must parse cleanly");
+
+  // XSS escaping checks on all previously unescaped innerHTML interpolations
+  assert.ok(html.includes('<span>#" + escapeHtml(tg)'));
+  assert.ok(html.includes("escapeHtml(nextTask.id + \" · \" + nextTask.title)"));
+  assert.ok(html.includes("escapeHtml(blockedTask.id + \" · \" + blockedTask.title)"));
+  assert.ok(html.includes("escapeHtml(node.doc)"));
+  assert.ok(html.includes("escapeHtml(r.id)"));
+  assert.ok(html.includes("escapeHtml(r.title)"));
+  assert.ok(html.includes('tag.textContent = name === t("untagged") ? name : "#" + name;'));
+  assert.ok(html.includes("id.textContent = selected.id;"));
+
+  // Parent stage Details button, drawer dirty-state guard, Escape modal check, and decoupled Markmap state
+  assert.ok(html.includes("detStageBtn.onclick = (e) => { e.stopPropagation(); openDrawer(root.id); }"));
+  assert.ok(html.includes('id="unsavedBar"'));
+  assert.ok(html.includes("if (document.getElementById(\"modal\").open) return;"));
+  assert.ok(html.includes("let markmapContent = null;"));
+  assert.ok(html.includes("function invalidateMarkmap()"));
+});
+
+test("P6.2 UI keeps responsive drawer, toast, filters, contrast, and i18n constraints", () => {
+  const buffer = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"));
+  const html = buffer.toString("utf8");
+
+  assert.equal(buffer.includes(Buffer.from([13, 10])), false, "UI HTML must use LF line endings");
+  assert.doesNotMatch(html, /https?:\/\/|\bcdn\b/i, "UI must not load external URLs or CDNs");
+  assert.doesNotMatch(html, /(?:window\s*\.\s*)?\b(?:alert|confirm)\s*\(/i, "UI must not use native dialogs");
+  assert.ok(html.includes("@media (max-width: 1399.98px)"));
+  assert.ok(html.includes("body.drawer-open .canvas { padding-right: 26px; }"));
+  assert.ok(html.includes("body.drawer-open .toast { right: 440px; }"));
+  assert.ok(html.includes("top: 120px; bottom: auto; left: 50%; right: auto;"));
+  assert.ok(html.includes("--text-faint: #8296af;"));
+  assert.ok(html.includes('const showTaskFilters = currentView !== "docs" && currentView !== "decisions" && !(currentView === "stages" && stageSubMode === "markmap");'));
+  assert.ok(html.includes("const hasAdvFilter = hasActiveFilters();"));
+  assert.ok(html.includes('mNext: "AI Next Hop"'));
+  assert.ok(html.includes('mBlocked: "Blocker to Review"'));
+  assert.ok(html.includes('clipboardUnavailable: "Clipboard unavailable"'));
+  assert.ok(html.includes('<div class="metric-icon teal"><span class="icon" aria-hidden="true">\' + icon("check") + \'</span></div>'));
+  assert.ok(html.includes('if (searchWrap) searchWrap.style.display = showTaskFilters ? "" : "none";'));
+  assert.match(html, /searchInput"[\s\S]{0,120}renderStaticChrome\(\);\s*renderMain\(\);/);
+});
+
+test("P6.3 UI uses visual task selectors and structured Focus, Decisions, and Tag views", () => {
+  const buffer = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"));
+  const html = buffer.toString("utf8");
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch, "Expected inline UI script");
+  assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "P6.3 inline script must parse cleanly");
+
+  assert.equal(buffer.includes(Buffer.from([13, 10])), false, "UI HTML must use LF line endings");
+  assert.ok(html.includes("dialog.wide { width: min(760px, 94vw)"));
+  assert.ok(html.includes("function modalTagPickerMarkup()"));
+  assert.ok(html.includes("collectModalTags(document.getElementById(\"modalForm\"))"));
+  assert.ok(html.includes("fd.getAll(\"depends\")"));
+  assert.ok(html.includes("function dependencyPickerMarkup(parentId)"));
+  assert.ok(html.includes("!node.isParent && !ancestors.has(node.id)"));
+  assert.ok(html.includes("function linkedDocOptionsMarkup()"));
+  assert.ok(html.includes('<option value="P0">\' + t("prioP0") + \'</option>'));
+  assert.ok(html.includes('<option value="P1">\' + t("prioP1") + \'</option>'));
+  assert.ok(html.includes('<option value="P2">\' + t("prioP2") + \'</option>'));
+  assert.ok(html.includes("const groups = ["));
+  assert.ok(html.includes('key: "focusReady", rows: items.filter((it) => it.node.computedStatus === "todo" && it.node.isReady), canStart: true'));
+  assert.ok(html.includes('api("/api/set", { id, status: "doing" })'));
+  assert.ok(html.includes('className = "decisions-layout"'));
+  assert.ok(html.includes('className = "tag-progress"'));
+  assert.ok(html.includes('x.node.computedStatus === "todo" || x.node.computedStatus === "blocked"'));
+  assert.ok(html.includes('focusReady: "Ready"'));
+  assert.ok(html.includes('focusReady: "就绪待办"'));
+});
+
+test("P6.5 UI closes navigation loops, refreshes disk data, and completes common task actions", () => {
+  const html = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"), "utf8");
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch, "Expected inline UI script");
+  assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "P6.5 inline script must parse cleanly");
+
+  assert.ok(html.includes('id="syncBtn"'));
+  assert.ok(html.includes("function refreshFromDisk(manual = false)"));
+  assert.ok(html.includes('setInterval(() => { if (!document.hidden) refreshFromDisk(false); }, 5000);'));
+  assert.ok(html.includes('document.addEventListener("visibilitychange"'));
+  assert.ok(html.includes("if (tasksChanged && drawerDirty)"));
+  assert.ok(html.includes("if (tasksChanged) invalidateMarkmap();"));
+  assert.ok(html.includes("function navigateToView(view, prepare)"));
+  assert.ok(html.includes('id="returnSourceBtn"'));
+  assert.ok(html.includes('openDrawer(tid, "decisions")'));
+  assert.ok(html.includes('openDocTarget(node.doc, node.id)'));
+  assert.ok(html.includes('setTaskStatusDirect(node, node.computedStatus === "done" ? "todo" : "done")'));
+  assert.ok(html.includes('e.key.toLowerCase() === "s" && activeDrawerId'));
+  assert.ok(html.includes('dlg.querySelector(\'input:not([type="hidden"]), textarea, select\')'));
+  assert.ok(html.includes('id="dTitle" class="drawer-title-input" type="text" required'));
+  assert.ok(html.includes("function revealNewTask(taskId)"));
+  assert.ok(html.includes('(highlightTaskId === node.id ? " new-highlight" : "")'));
+  assert.ok(html.includes("missingDocTitle"));
+  assert.ok(html.indexOf('tabs.className = "doc-tabs";') < html.indexOf('t("missingDocTitle")'));
+  assert.ok(html.includes('syncing: "正在同步..."'));
+  assert.ok(html.includes('syncing: "Syncing..."'));
+});
+
+test("P6.6 UI exposes bilingual review status, Focus batch selection, and a review package", () => {
+  const buffer = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"));
+  const html = buffer.toString("utf8");
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch, "Expected inline UI script");
+  assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "P6.6 inline script must parse cleanly");
+
+  assert.equal(buffer.includes(Buffer.from([13, 10])), false, "UI HTML must use LF line endings");
+  assert.ok(html.includes('statusReview: "Review"'));
+  assert.ok(html.includes('statusReview: "待审查"'));
+  assert.ok(html.includes('const STATUS_KEYS = ["todo", "doing", "review", "done", "blocked", "dropped"]'));
+  assert.ok(html.includes('key: "focusReview"'));
+  assert.match(html, /const focusCount = flattenNodes\(state\.roots\)\.filter\([\s\S]*?node\.isReady[\s\S]*?node\.computedStatus === "review"/);
+  assert.ok(html.includes("selectedReviewTaskIds"));
+  assert.ok(html.includes("function copyReviewPackage()"));
+  assert.ok(html.includes("JSON.stringify(tasks, null, 2)"));
+  assert.ok(html.includes('reviewPrompt: "Review each task against the current repository'));
+  assert.ok(html.includes('reviewPrompt: "请根据当前代码和任务关联文档逐项审查。'));
+  assert.ok(html.includes('{ status: "review", value: review }'));
+  assert.doesNotMatch(html, /https?:\/\/|\bcdn\b/i);
+  assert.doesNotMatch(html, /(?:window\s*\.\s*)?\b(?:alert|confirm)\s*\(/i);
+});
+
+test("P6.4 command center APIs preview installs and decisions before applying", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Command Center Test"]);
+    await withUiServer(tmp, async (baseUrl) => {
+      const html = await (await fetch(baseUrl + "/")).text();
+      const csrfToken = /data-csrf="([a-f0-9]+)"/i.exec(html)?.[1] || "";
+      assert.ok(csrfToken.length >= 32);
+      const post = async (endpoint, payload, token = csrfToken) => {
+        const res = await fetch(baseUrl + endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Slim-PM-Token": token },
+          body: JSON.stringify(payload)
+        });
+        return { status: res.status, body: await res.json() };
+      };
+
+      const next = await (await fetch(baseUrl + "/api/next")).json();
+      const cliNext = runCliJson(["next", "--root", tmp, "--json"]);
+      assert.deepEqual(next, cliNext);
+
+      const installDir = path.join(tmp, ".agents", "skills", "slim-pm");
+      assert.equal(fs.existsSync(installDir), false);
+      const installPreview = await post("/api/install/preview", { targets: ["agents"], global: false, force: false });
+      assert.equal(installPreview.status, 200);
+      assert.equal(installPreview.body.dryRun, true);
+      assert.ok(installPreview.body.created.length > 0);
+      assert.equal(fs.existsSync(installDir), false, "Install preview must not write files");
+
+      const missingPreview = await post("/api/install/apply", { targets: ["agents"], global: false, force: false });
+      assert.equal(missingPreview.status, 409);
+      assert.equal(fs.existsSync(installDir), false);
+      const installApply = await post("/api/install/apply", {
+        targets: ["agents"], global: false, force: false, previewId: installPreview.body.previewId
+      });
+      assert.equal(installApply.status, 200);
+      assert.equal(installApply.body.created.length, installPreview.body.created.length);
+      assert.equal(fs.existsSync(path.join(installDir, "SKILL.md")), true);
+
+      const globalCursor = await post("/api/install/preview", { targets: ["cursor"], global: true, force: false });
+      assert.equal(globalCursor.status, 400);
+
+      const decisionsPath = path.join(tmp, "docs", "project", "decisions.md");
+      const decisionsBefore = fs.readFileSync(decisionsPath, "utf8");
+      const docsBefore = await (await fetch(baseUrl + "/api/docs")).json();
+      const overviewDoc = docsBefore.files.find((f) => f.name === "overview.md");
+      assert.equal(overviewDoc?.lineCap, 80);
+      assert.ok(overviewDoc && overviewDoc.lineCount > 0);
+      assert.equal(typeof docsBefore.defaultActor, "string");
+
+      const decisionBody = {
+        title: "Use local preview",
+        decision: "Preview before writing",
+        reason: "Keep append operations reviewable",
+        owner: "@zevsol",
+        approvedBy: "Codex (gpt-5.4)",
+        linkedTasks: ["P1.1"]
+      };
+      const decisionPreview = await post("/api/decision/preview", decisionBody);
+      assert.equal(decisionPreview.status, 200);
+      assert.match(decisionPreview.body.entry.id, /^DEC-\d{3}$/);
+      assert.equal(decisionPreview.body.entry.approvedBy, "@zevsol · Codex (gpt-5.4)");
+      assert.ok(decisionPreview.body.markdown.includes("P1.1"));
+      assert.ok(decisionPreview.body.markdown.includes("Approved By**: @zevsol · Codex (gpt-5.4)"));
+      assert.equal(fs.readFileSync(decisionsPath, "utf8"), decisionsBefore, "Decision preview must not append");
+
+      const invalidDecision = await post("/api/decision/preview", { ...decisionBody, linkedTasks: ["P99"] });
+      assert.equal(invalidDecision.status, 400);
+      assert.equal(fs.readFileSync(decisionsPath, "utf8"), decisionsBefore);
+      const decisionApply = await post("/api/decision", { previewId: decisionPreview.body.previewId });
+      assert.equal(decisionApply.status, 200);
+      assert.equal(decisionApply.body.entry.id, decisionPreview.body.entry.id);
+      assert.ok(fs.readFileSync(decisionsPath, "utf8").includes(decisionPreview.body.markdown));
+      const docsAfter = await (await fetch(baseUrl + "/api/docs")).json();
+      assert.equal(docsAfter.decisions.find((d) => d.id === decisionApply.body.entry.id)?.approvedBy, "@zevsol · Codex (gpt-5.4)");
+
+      const noCsrf = await post("/api/decision/preview", decisionBody, "");
+      assert.equal(noCsrf.status, 403);
+    });
+  });
+});
+
+test("P6.4 command center UI stays bilingual, local-only, and LF formatted", () => {
+  const buffer = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"));
+  const html = buffer.toString("utf8");
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch, "Expected inline UI script");
+  assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "Command Center inline script must parse cleanly");
+  assert.equal(buffer.includes(Buffer.from([13, 10])), false, "UI HTML must use LF line endings");
+  assert.doesNotMatch(html, /https?:\/\/|\bcdn\b/i);
+  assert.doesNotMatch(html, /(?:window\s*\.\s*)?\b(?:alert|confirm)\s*\(/i);
+  assert.ok(html.includes('id="commandCenterBtn"'));
+  assert.ok(html.includes('id="commandCenterDialog"'));
+  assert.ok(html.includes('id="ccSearchInput"'));
+  assert.ok(html.includes('id="addDecisionBtn"'));
+  assert.ok(html.includes('id="decisionDialog"'));
+  assert.ok(html.includes('id="ccApproverChips"'));
+  assert.ok(html.includes('id="ccDecisionApprover"'));
+  assert.ok(html.includes("function dependencyPickerMarkup("));
+  assert.ok(html.includes("function linkedDocOptionsMarkup("));
+  assert.ok(html.includes("decisions-layout"));
+  assert.ok(html.includes("doc-content"));
+  assert.ok(html.includes("max-width: none;"));
+  assert.ok(html.includes(".by-tag-grid"));
+  assert.ok(html.includes("dec-inspector"));
+  assert.ok(html.includes("backdrop-filter: blur(24px)"));
+  assert.ok(html.includes("overscroll-behavior: contain"));
+  assert.ok(html.includes("body.modal-open { overflow: hidden; }"));
+  for (const cmd of ["install", "init", "next", "list", "add", "edit", "set", "split", "remove", "build", "ui"]) {
+    assert.ok(html.includes(`data-cc-tab="${cmd}"`), `Command Center must include ${cmd} command`);
+  }
+  assert.ok(html.includes('npx slim-pm install'));
+  assert.ok(html.includes('npx slim-pm next --json'));
+  assert.ok(html.includes('npx slim-pm build'));
+  assert.ok(html.includes('api("/api/install/preview"'));
+  assert.ok(html.includes('api("/api/install/apply"'));
+  assert.ok(html.includes('api("/api/next")'));
+  assert.ok(html.includes('api("/api/build", {})'));
+  assert.ok(html.includes('api("/api/decision/preview"'));
+  assert.ok(html.includes('api("/api/decision"'));
+  assert.ok(html.includes('ccInstallHeading: "Install"'));
+  assert.ok(html.includes('ccInstallHeading: "安装"'));
+  assert.ok(html.includes('commandCenter: "Command Center"'));
+  assert.ok(html.includes('commandCenter: "命令中心"'));
 });

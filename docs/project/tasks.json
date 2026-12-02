@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-11-29T18:40:27+08:00",
+  "updatedAt": "2026-12-02T12:22:59+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -166,12 +166,41 @@
       "id": "P4.5",
       "parent": "P4",
       "title": "Add GitHub Actions npm publish workflow (v* tag)",
-      "status": "todo",
-      "note": "Add .github/workflows/publish.yml on v* tag with tests & npm publish --provenance",
+      "status": "done",
+      "note": "Added .github/workflows/publish.yml on v* tag with checks & npm publish --provenance",
       "priority": "P1",
       "dependsOn": [
         "P4.1",
         "P4.3"
+      ]
+    },
+    {
+      "id": "P4.6",
+      "parent": "P4",
+      "title": "建立 AI 协作契约与本地原型留档规范（AGENTS.md、CLAUDE.md、DEC-010、docs/*.html 仅留本地）",
+      "status": "done",
+      "note": "Added AGENTS.md, CLAUDE.md, DEC-010 & gitignored local docs/*.html",
+      "priority": "P0",
+      "tags": [
+        "docs",
+        "workflow"
+      ],
+      "doc": "DEC-010"
+    },
+    {
+      "id": "P4.7",
+      "parent": "P4",
+      "title": "同步 main、修复 P6.4 过时测试与 LF 换行并将 P5/P6 升级通过 PR 合入 main",
+      "status": "done",
+      "note": "Synced main, aligned 5 stale P6.4 UI test selectors & LF endings; 25/25 tests pass",
+      "priority": "P0",
+      "dependsOn": [
+        "P4.6"
+      ],
+      "tags": [
+        "ci",
+        "ui",
+        "workflow"
       ]
     },
     {
@@ -185,16 +214,16 @@
       "id": "P5.1",
       "parent": "P5",
       "title": "Extend data model (tags, doc) & backward-compatible Markmap",
-      "status": "todo",
-      "note": "Optional tags[] & doc on tasks; backward-compatible load, validate & Markmap tags",
+      "status": "done",
+      "note": "Added optional tags[] & doc, backward-compatible validate/buildTree & Markmap tags/doc",
       "priority": "P0"
     },
     {
       "id": "P5.2",
       "parent": "P5",
       "title": "Add CLI edit, remove & list --tag/--search",
-      "status": "todo",
-      "note": "edit <id>, safe remove <id> [--force], list --tag/--search; sync SKILL.md & help",
+      "status": "done",
+      "note": "Added edit/remove [--force]/list --tag --search, next --json tags/doc & synced docs",
       "priority": "P0",
       "dependsOn": [
         "P5.1"
@@ -204,8 +233,8 @@
       "id": "P5.3",
       "parent": "P5",
       "title": "Refactor Web UI (Linear-style console, views, filters & drawer)",
-      "status": "todo",
-      "note": "Single-file stdlib UI: 3 views, collapsible stages, status pill, detail drawer, theme toggle",
+      "status": "done",
+      "note": "Externalized Glacier Breeze bilingual resources/ui.html + logo.svg, B1-B6 views & docs API",
       "priority": "P0",
       "dependsOn": [
         "P5.2"
@@ -215,14 +244,249 @@
       "id": "P5.4",
       "parent": "P5",
       "title": "Verify legacy compat, CLI CRUD, UI flows & add tests",
-      "status": "todo",
-      "note": "Cover legacy tasks.json, edit/remove/tag/search CLI, UI APIs & browser smoke verification",
+      "status": "done",
+      "note": "15/15 node:test & zero-CDN/script-parse/security checks passed; awaiting user UI preview",
       "priority": "P1",
       "dependsOn": [
         "P5.1",
         "P5.2",
         "P5.3"
       ]
+    },
+    {
+      "id": "P6",
+      "parent": null,
+      "title": "UI 体检修复、交互升级与图形化命令中心",
+      "status": null,
+      "note": "修复审计 P0/P1 缺陷，吸收 Stitch 视图精华，升级选择器表单与图形化命令页",
+      "tags": [
+        "ui",
+        "ux"
+      ]
+    },
+    {
+      "id": "P6.1",
+      "parent": "P6",
+      "title": "修复审计 P0 安全与功能缺陷（XSS/CSRF/父阶段编辑/脏数据保护/Markmap 状态隔离）",
+      "status": "done",
+      "note": "修复 7 处 XSS、POST CSRF 防护、/api/doc 符号链接与扩展名白名单、父阶段 Details 编辑入口、抽屉脏数据保护与 Markmap 状态隔离，新增自动化回归测试",
+      "priority": "P0",
+      "tags": [
+        "security",
+        "ui"
+      ]
+    },
+    {
+      "id": "P6.2",
+      "parent": "P6",
+      "title": "修复 P1 布局挤压、暗色对比度、去重与视图筛选一致性",
+      "status": "done",
+      "note": "指标卡去重升级（AI 下一跳+阻塞提醒）、修复 1280px 抽屉挤压与 Toast 遮挡、暗色对比度与全量中英 i18n",
+      "priority": "P1",
+      "dependsOn": [
+        "P6.1"
+      ],
+      "tags": [
+        "ui",
+        "ux"
+      ],
+      "doc": "docs/project/notes/p6-2.md"
+    },
+    {
+      "id": "P6.3",
+      "parent": "P6",
+      "title": "升级新增阶段/子任务为宽面板选择器（免手打依赖/标签/文档）并吸收 Stitch 视图精华",
+      "status": "done",
+      "note": "宽抽屉/大弹窗+依赖多选/标签点选/文档下拉；Focus 拆 Doing+Ready 两段+一键开始；Decisions 主从分栏；Tag 三段进度条",
+      "priority": "P1",
+      "dependsOn": [
+        "P6.2",
+        "P6.5"
+      ],
+      "tags": [
+        "ui",
+        "ux"
+      ],
+      "doc": "DEC-005"
+    },
+    {
+      "id": "P6.4",
+      "parent": "P6",
+      "title": "顶栏新增图形化命令管理中心（Command Center）",
+      "status": "done",
+      "note": "置于顶栏全局入口；图形化 install（多 Agent 勾选/预览）、next AI 提示词、build 体检、新增 DEC-XXX 决策",
+      "priority": "P1",
+      "dependsOn": [
+        "P6.3"
+      ],
+      "tags": [
+        "ui",
+        "cli"
+      ],
+      "doc": "DEC-005"
+    },
+    {
+      "id": "P6.5",
+      "parent": "P6",
+      "title": "补齐导航联动、返回闭环、真实磁盘同步与表单细节体验",
+      "status": "done",
+      "note": "左上角折叠侧栏、切导航联动抽屉/脏数据提醒、DEC/Doc 返回来源按钮、可点击/自动刷新同步状态、圆圈一键完成、Ctrl+S/禁换行/自动聚焦、新增自动展开高亮、缺失文档空态",
+      "priority": "P1",
+      "dependsOn": [
+        "P6.2"
+      ],
+      "tags": [
+        "ui",
+        "ux"
+      ],
+      "doc": "docs/project/notes/p6-5.md"
+    },
+    {
+      "id": "P6.6",
+      "parent": "P6",
+      "title": "增加待审查状态与批量 AI 审查交接",
+      "status": "done",
+      "note": "待审查队列/人工批量审查包；通过转完成、返工回进行中；验证筛选、统计和测试",
+      "priority": "P2",
+      "tags": [
+        "review",
+        "workflow",
+        "ui"
+      ],
+      "doc": "DEC-008"
+    },
+    {
+      "id": "P7",
+      "parent": null,
+      "title": "公开文档重塑、推广素材与首版发布",
+      "status": null,
+      "note": "第一人称用户视角重写、清理原型残留、补截图/SEO/Changelog 并通过 OIDC 发布",
+      "tags": [
+        "docs",
+        "release"
+      ]
+    },
+    {
+      "id": "P7.1",
+      "parent": "P7",
+      "title": "整理对外公开文档与施工残留，按第一人称用户视角重写中英文 README",
+      "status": "todo",
+      "note": "保持 docs/*.html 仅留本地不入库，整理对外公开规划，强化作者痛点叙事与各 Agent 一行接入指南",
+      "priority": "P1",
+      "tags": [
+        "docs"
+      ],
+      "doc": "DEC-006",
+      "dependsOn": [
+        "P6.3",
+        "P6.4"
+      ]
+    },
+    {
+      "id": "P7.2",
+      "parent": "P7",
+      "title": "补齐推广与 SEO 物料（UI 高清截图/动图、徽章、Topics、keywords、CHANGELOG）",
+      "status": "todo",
+      "note": "截取浅色冰川风 UI 与抽屉图嵌入 README，补齐 package.json keywords、GitHub Topics/Social Preview 与 CHANGELOG.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P6.2",
+        "P6.3",
+        "P6.4",
+        "P6.5",
+        "P7.1"
+      ],
+      "tags": [
+        "docs",
+        "release"
+      ],
+      "doc": "DEC-006"
+    },
+    {
+      "id": "P7.3",
+      "parent": "P7",
+      "title": "适配 npm Trusted Publishing（OIDC）并完成首个正式版本发布",
+      "status": "todo",
+      "note": "精简 publish.yml 适配 OIDC，首次发包后在 npmjs.com 绑定 zevsol/slim-pm 并验证 tag 自动发布",
+      "priority": "P2",
+      "dependsOn": [
+        "P7.1",
+        "P7.2"
+      ],
+      "tags": [
+        "release"
+      ],
+      "doc": "DEC-006"
+    },
+    {
+      "id": "P8",
+      "parent": null,
+      "title": "工程健壮性、通用第三方导入与冷热归档",
+      "status": null,
+      "note": "并发防覆盖、doctor 体检、通用 import 协议与冷热双文件归档",
+      "tags": [
+        "core",
+        "cli",
+        "ui"
+      ],
+      "doc": "DEC-009"
+    },
+    {
+      "id": "P8.1",
+      "parent": "P8",
+      "title": "多 AI 并发写盘防覆盖（乐观并发校验与可选认领人 assignee）",
+      "status": "todo",
+      "note": "CLI/API updatedAt 乐观并发校验(409)+可选 assignee；详见 p8-1.md",
+      "priority": "P1",
+      "tags": [
+        "core",
+        "cli",
+        "ui"
+      ],
+      "doc": "docs/project/notes/p8-1.md"
+    },
+    {
+      "id": "P8.2",
+      "parent": "P8",
+      "title": "新增 pm.mjs doctor 命令行 Doc Guard 全面体检",
+      "status": "todo",
+      "note": "只读检查 tasks/行数上限/doc断链/decisions/markmap，支持 --json/--strict；详见 p8-2.md",
+      "priority": "P1",
+      "tags": [
+        "core",
+        "cli"
+      ],
+      "doc": "docs/project/notes/p8-2.md"
+    },
+    {
+      "id": "P8.3",
+      "parent": "P8",
+      "title": "新增 pm.mjs import 通用第三方导入（Markdown 清单 + JSON）",
+      "status": "todo",
+      "note": "通用 md 复选框与 JSON 数组导入(支持 stdin/--dry-run/--doc)，不做专用适配；详见 p8-3.md",
+      "priority": "P1",
+      "tags": [
+        "core",
+        "cli"
+      ],
+      "doc": "docs/project/notes/p8-3.md"
+    },
+    {
+      "id": "P8.4",
+      "parent": "P8",
+      "title": "新增冷热双文件归档（tasks.json + archive.json），AI 省上下文且 UI 完整追溯",
+      "status": "todo",
+      "note": "archive/unarchive+跨归档依赖满足+UI 已归档折叠区与决策追溯；详见 p8-4.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.1"
+      ],
+      "tags": [
+        "core",
+        "cli",
+        "ui"
+      ],
+      "doc": "docs/project/notes/p8-4.md"
     }
   ]
 }

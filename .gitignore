@@ -3,3 +3,6 @@ node_modules/
 Thumbs.db
 *.tmp
 !resources/
+
+# Local-only UI prototypes (kept on disk for traceability, never committed)
+docs/*.html

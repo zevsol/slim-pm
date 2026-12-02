@@ -19,7 +19,7 @@ Keep context windows clean, prevent spec bloat, and maintain one shared source o
 | Artifact | Purpose & Hard Cap | Script / Rule |
 |---|---|---|
 | `docs/project/overview.md` | Goals, stack, stage gates, non-goals (<= 80 lines) | Sync when scope or gates change |
-| `docs/project/decisions.md` | Append-only ADR log (4 lines per entry, no status!) | Append decision; add `Linked Task: <id>` if follow-up needed |
+| `docs/project/decisions.md` | Append-only ADR log (4–5 lines per entry, no status!) | Append decision; add `Linked Task: <id>` and optional `Approved By: @handle · Agent (model/session)` (never fabricate IDs) |
 | `docs/project/tasks.json` | **Single source** for status, priority (`P0/P1/P2`) & deps | Mutate only via `pm.mjs` |
 | `docs/project/roadmap.markmap.md` | Auto-generated Markmap mindmap | **Never edit by hand**; rebuilt by `pm.mjs` |
 | `docs/project/notes/<id>.md` | Scratch notes for an active `doing` task (<= 50 lines) | Create on demand; never pre-create for `todo` |
@@ -29,9 +29,11 @@ Keep context windows clean, prevent spec bloat, and maintain one shared source o
 
 - `init [--project "<name>"]`: Initialize `docs/project/` from starter templates.
 - `next [--json]`: Show unblocked `doing`/`todo` leaf tasks sorted by `doing -> P0 > P1 > P2`.
-- `list [todo|doing|done|blocked|dropped] [--priority P0|P1|P2]`: Print the full task tree.
-- `add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--note "..."]`: Add child task with auto-incremented ID (`P2.1` -> `P2.2`).
-- `set <id> <todo|doing|done|blocked|dropped> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."]`: Update leaf task & rebuild Markmap.
+- `list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag <tag>] [--search <kw>]`: Print filtered task tree.
+- `add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--tags a,b] [--doc "..."] [--note "..."]`: Add child task (`P2.1` -> `P2.2`).
+- `edit <id> [--title "..."] [--tags a,b|none] [--doc "...|none"] [--priority ...] [--note "..."] [--fold|--unfold]`: Edit parent or leaf task.
+- `remove <id> [--force]`: Delete task (requires `--force` for subtrees or referenced deps).
+- `set <id> <todo|doing|review|done|blocked|dropped> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."]`: Update leaf task & rebuild Markmap.
 - `split <id> "<sub1>" "<sub2>"`: Convert a coarse task into numbered subtasks.
 - `ui [--port 4173]`: Launch the zero-dependency local web console.
 

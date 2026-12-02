@@ -7,7 +7,7 @@
 - **Goal**: Zero-dependency, local-first project management + Doc Guard for AI Coding Agents.
 - **Distribution**: Dual-mode repo — standard Agent Skill (`SKILL.md` + `scripts/pm.mjs` + `resources/`) and zero-dep npm CLI (`npx slim-pm` or `npx github:zevsol/slim-pm`).
 - **Tech Stack**: Node.js >= 18 ESM, built-in stdlib only (`node:fs`, `node:http`, `node:path`, `node:url`, `node:os`, `node:test`).
-- **Current Stage**: `P4` (Release & CI Preparation) -> `todo`.
+- **Current Stage**: `P6` done; ready for `P7` (公开文档重塑、推广素材与首版发布).
 
 ## 2. Stage Acceptance Gates (Real Verification Required)
 
@@ -16,7 +16,10 @@
 | `P1` Setup & Scope | `docs/project/` initialized via `pm.mjs`; `node --check scripts/pm.mjs` and `next --json` pass |
 | `P2` CLI & Install | `package.json` (`dependencies: {}`) passes `npm pack --dry-run`; `slim-pm install` verified on `agents`/`claude`/`cursor`/`all` |
 | `P3` Docs & Tests | Concise `README.md` + `README.zh-CN.md` + `SKILL.md` synced; `node --test` passes all CLI/cycle/install/UI API tests |
-| `P4` Release & CI | GitHub Actions passes; npm package name & metadata locked; `BOOTSTRAP.md` cleaned with approval; GitHub/npm release verified |
+| `P4` Release & CI | GitHub Actions CI & npm publish workflow added; metadata locked; `BOOTSTRAP.md` cleaned; GitHub repo pushed |
+| `P5` Model & UI v2 | Backward-compatible `tags`/`doc`, `edit`/`remove`/`list` filters & refactored Web UI verified by tests + live browser |
+| `P6` UI 升级与命令中心 | 修复审计 P0/P1 缺陷；新增阶段/子任务全面选择器化；吸收 Stitch 视图精华并上线图形化命令中心；全量测试与浏览器实测通过 |
+| `P7` 公开文档与推广发布 | 清理原型与施工残留；第一人称双语 README + 截图 + SEO/Changelog 就绪；通过 OIDC Trusted Publishing 发布首版 |
 
 ## 3. Hard Boundaries & Deferred Scope
 
