@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-02T13:40:34.501+08:00",
+  "updatedAt": "2026-12-02T13:40:54.411+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -202,6 +202,20 @@
         "ui",
         "workflow"
       ]
+    },
+    {
+      "id": "P4.8",
+      "parent": "P4",
+      "title": "规范 AI 交付默认流转为 review（AGENTS.md、SKILL.md、Next 提示词、DEC-011）",
+      "status": "review",
+      "note": "Synced review-first AI handoff across AGENTS.md, SKILL.md, overview, DEC-011 & UI Next prompt; 26/26 tests pass",
+      "priority": "P0",
+      "tags": [
+        "workflow",
+        "docs",
+        "ui"
+      ],
+      "doc": "DEC-011"
     },
     {
       "id": "P5",
@@ -436,7 +450,7 @@
       "parent": "P8",
       "title": "多 AI 并发写盘防覆盖（乐观并发校验与可选认领人 assignee）",
       "status": "doing",
-      "note": "实现并发校验与 assignee；按 PR #4 规则修订并复验中",
+      "note": "实现并发校验与 assignee；合入 PR #4 后修订并复验中",
       "priority": "P1",
       "tags": [
         "core",

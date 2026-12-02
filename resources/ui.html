@@ -4385,7 +4385,8 @@
               deps ? "前置依赖：" + deps : "",
               tags ? "标签：" + tags : "",
               task.doc ? "关联文档：" + task.doc : "",
-              task.note ? "备注：" + task.note : ""
+              task.note ? "备注：" + task.note : "",
+              "验证通过后请将任务状态设为 review 等待人工审查（除非明确授权，不要直接设为 done）。"
             ]
           : [
               "Implement the executable task below. Inspect existing work first, then make the change and verify it.",
@@ -4396,7 +4397,8 @@
               deps ? "Dependencies: " + deps : "",
               tags ? "Tags: " + tags : "",
               task.doc ? "Linked document: " + task.doc : "",
-              task.note ? "Notes: " + task.note : ""
+              task.note ? "Notes: " + task.note : "",
+              "After verification passes, set the task status to review for human review (do not mark it done unless explicitly authorized)."
             ];
         area.value = fields.filter(Boolean).join("\n");
         copyButton.disabled = false;

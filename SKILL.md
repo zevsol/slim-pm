@@ -63,4 +63,5 @@ Confirm A or B before updating docs and tasks.
 ## 5. Hygiene
 
 - Keep `tasks.json` notes concise (`what + boundary + how to verify`, ~30-60 chars).
-- Never mark a task `done` without running real build/typecheck/tests and observing output.
+- Default AI status handoff is `todo -> doing -> review -> done`: run real build/typecheck/tests and observe output, then set the task to `review` (`pm.mjs set <id> review --note "..."`) so a human can review before closing (`review` does not unlock `dependsOn` downstream tasks).
+- Never mark a task `done` unilaterally without human approval or explicit user authorization (e.g., user asks to skip review or auto-advance).

@@ -1183,3 +1183,15 @@ test("P6.4 command center UI stays bilingual, local-only, and LF formatted", () 
   assert.ok(html.includes('commandCenter: "Command Center"'));
   assert.ok(html.includes('commandCenter: "命令中心"'));
 });
+
+test("P4.8 review-first AI handoff rule is synced across AGENTS.md, SKILL.md, and UI Next prompt", () => {
+  const agents = fs.readFileSync(path.join(REPO_ROOT, "AGENTS.md"), "utf8");
+  const skill = fs.readFileSync(path.join(REPO_ROOT, "SKILL.md"), "utf8");
+  const ui = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"), "utf8");
+  assert.ok(agents.includes("set <id> review"));
+  assert.match(agents, /Never mark a task `done` unilaterally/);
+  assert.ok(skill.includes("todo -> doing -> review -> done"));
+  assert.ok(skill.includes("pm.mjs set <id> review"));
+  assert.ok(ui.includes("set the task status to review for human review"));
+  assert.ok(ui.includes("设为 review 等待人工审查"));
+});
