@@ -32,11 +32,12 @@ Keep context windows clean, prevent spec bloat, and maintain one shared source o
 - `next [--json]`: Show unblocked `doing`/`todo` leaf tasks sorted by `doing -> P0 > P1 > P2`; JSON includes an assigned leaf's `assignee`.
 - `list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag <tag>] [--assignee <name>] [--search <kw>]`: Print filtered task tree.
 - `add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--tags a,b] [--doc "..."] [--note "..."] [--assignee <name|none>]`: Add child task (`P2.1` -> `P2.2`).
+- `import <file|-> --parent <parentId|root> [--format auto|md|json] [--doc <path>] [--dry-run] [--json] [--expected-updated-at <iso>]`: Import generic Markdown checkbox trees or JSON tasks (`-` reads stdin); `--doc` fills only top-level nodes without a doc, and `--dry-run` previews parsed tasks and IDs without writing files.
 - `edit <id> [--title "..."] [--tags a,b|none] [--doc "...|none"] [--priority ...] [--note "..."] [--assignee <name|none>] [--fold|--unfold]`: Edit parent or leaf task; assignee applies to leaves only.
 - `remove <id> [--force]`: Delete task (requires `--force` for subtrees or referenced deps).
 - `set <id> <todo|doing|review|done|blocked|dropped> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."] [--assignee <name|none>]`: Update leaf task & rebuild Markmap.
 - `split <id> "<sub1>" "<sub2>"`: Convert a coarse leaf task into numbered subtasks.
-- `set` / `add` / `edit` / `remove` / `split` accept optional `--expected-updated-at <iso>` from the current `tasks.json`. On mismatch, refresh and retry rather than overwriting another writer's changes. Use `--assignee none` or an empty value to clear a claim.
+- `set` / `add` / `import` / `edit` / `remove` / `split` accept optional `--expected-updated-at <iso>` from the current `tasks.json`. On mismatch, refresh and retry rather than overwriting another writer's changes. Use `--assignee none` or an empty value to clear a claim.
 - `ui [--port 4173]`: Launch the zero-dependency local web console.
 
 ## 3. QA-to-Task Routing
