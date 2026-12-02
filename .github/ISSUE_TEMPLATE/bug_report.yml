@@ -1,0 +1,47 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in slim-pm
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary (Expected vs Actual)
+      description: Briefly describe what happened and what you expected to happen.
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction Steps
+      description: Exact commands or steps to reproduce the issue.
+      placeholder: |
+        1. Run `npx slim-pm ...`
+        2. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Node.js version, slim-pm version, and install method.
+      placeholder: |
+        - OS: (e.g. Windows 11 / macOS 15 / Ubuntu 24.04)
+        - Node.js: (e.g. v22.x)
+        - slim-pm version: (e.g. 0.1.0)
+        - Install method: (e.g. npx slim-pm / npx github:zevsol/slim-pm / local skill)
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Output
+      description: Paste any relevant CLI output, stack traces, or error messages.
+      render: shell
+    validations:
+      required: false
