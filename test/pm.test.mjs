@@ -1058,12 +1058,12 @@ test("P6.4 command center UI stays bilingual, local-only, and LF formatted", () 
   assert.ok(html.includes('id="ccSearchInput"'));
   assert.ok(html.includes('id="addDecisionBtn"'));
   assert.ok(html.includes('id="decisionDialog"'));
-  assert.ok(html.includes('id="ccDecisionOwner"'));
+  assert.ok(html.includes('id="ccApproverChips"'));
   assert.ok(html.includes('id="ccDecisionApprover"'));
-  assert.ok(html.includes('id="dDependsPicker"'));
-  assert.ok(html.includes('id="dDocDatalist"'));
-  assert.ok(html.includes("dec-search-input"));
-  assert.ok(html.includes("doc-cap-warn"));
+  assert.ok(html.includes("function dependencyPickerMarkup("));
+  assert.ok(html.includes("function linkedDocOptionsMarkup("));
+  assert.ok(html.includes("decisions-layout"));
+  assert.ok(html.includes("doc-content"));
   assert.ok(html.includes("max-width: none;"));
   assert.ok(html.includes(".by-tag-grid"));
   assert.ok(html.includes("dec-inspector"));

@@ -1,0 +1,60 @@
+# Agent Guidelines (`slim-pm`)
+
+All AI coding agents working in this repository must follow these rules before reading deeply, planning, or editing files.
+
+## 1. Task-First Workflow (Mandatory)
+
+- Run `node scripts/pm.mjs next --json` before starting work to inspect active and unblocked tasks.
+- Every non-trivial change must have a task in `docs/project/tasks.json` **before** implementation:
+  - Claim an existing task: `node scripts/pm.mjs set <id> doing`
+  - Or create one first: `node scripts/pm.mjs add <parentId> "<title>" --priority P0|P1|P2 --note "..."`
+  - Mark `done` only after real checks pass: `node scripts/pm.mjs set <id> done --note "<what + verified>"`
+- Never hand-edit `docs/project/tasks.json` or `docs/project/roadmap.markmap.md` — mutate only via `node scripts/pm.mjs`.
+- Append architectural or workflow decisions to `docs/project/decisions.md` (append-only, 3–5 lines; never fabricate `Approved By` or store status there).
+
+## 2. GitHub Flow & Multi-Agent Git Hygiene
+
+- `main` is the single long-lived release-ready branch. **NEVER commit or push directly to `main`.**
+- Before making any edit, run `git status --short` and `git branch --show-current`:
+  - Sync from latest `main`: `git fetch origin && git checkout main && git pull --ff-only origin main`
+  - Create a short-lived branch: `feat/<task-id>-<slug>`, `fix/<slug>`, `docs/<slug>`, `refactor/<slug>`, `test/<slug>`, or `chore/<slug>`.
+- **Multi-agent collision rule**: If the working tree has unrelated uncommitted changes or is checked out on another task's branch, **STOP and ask the user** before switching branches or modifying files.
+- Open PRs against `main` using `.github/PULL_REQUEST_TEMPLATE.md` with a Conventional Commits PR title (`<type>(<scope>): <summary>`). PRs merge via **Squash and Merge**.
+- Never run destructive Git commands (`git reset --hard`, `git push --force`, `git clean -fd`) without explicit user approval.
+
+## 3. Architectural Red Lines
+
+- **Zero runtime dependencies**: `package.json` `"dependencies"` must stay `{}`. Use Node.js `>= 18` built-in `node:*` modules only.
+- **Self-contained Web UI (`resources/ui.html`)**:
+  - Must use pure **LF** line endings.
+  - Zero external URLs, CDNs, or remote fonts; zero native `alert` / `confirm` / `prompt`.
+  - Escape all dynamic HTML (XSS protection), keep CSRF checks on `POST /api/*`, and preserve EN/ZH bilingual parity.
+- **Cross-platform safety**: Enforce LF line endings per `.gitattributes` and use `node:path` rather than POSIX path assumptions.
+- **Clean npm package**: Preserve `package.json` `"files"` whitelist — never expose `docs/`, `test/`, `.github/`, `AGENTS.md`, or `CONTRIBUTING.md` in `npm pack`.
+
+## 4. Document Audience Boundaries & Local Traceability
+
+- `README.md` / `README.zh-CN.md`: For **external human users** (quickstart, value, screenshots — no dev logs or internal AI jargon).
+- `SKILL.md`: For **AI agents using `slim-pm`** inside user projects (CLI usage & Doc Guard SOP).
+- `AGENTS.md` / `CONTRIBUTING.md`: For **AI agents & contributors developing this repo**.
+- `docs/project/*`: Public dogfooding roadmap (`overview.md <= 80` lines; `notes/<id>.md <= 50` lines on demand for `doing` tasks only).
+- **Local prototypes (`docs/*.html`)**: Kept on local disk for design traceability and excluded via `.gitignore` — **NEVER delete local `docs/*.html` files** unless explicitly instructed.
+
+## 5. Boundary Guard (Stop & Propose A/B Options)
+
+Stop and ask the user before editing if you encounter:
+1. Conflict with existing invariants or `decisions.md` contracts.
+2. Scope creep into deferred items listed in `docs/project/overview.md` §3.
+3. Undefined high-cost behavior, line-cap overflow (`overview.md > 80`, `notes/*.md > 50`), or dirty-branch conflict with another agent.
+
+## 6. Mandatory Verification Before `done` or PR
+
+Run all of the following and observe real passing output before marking a task `done` or opening a PR:
+
+```bash
+node --check scripts/pm.mjs
+node --test
+npm pack --dry-run      # On Windows PowerShell: npm.cmd pack --dry-run
+```
+
+If `docs/project/tasks.json` changed, also verify `node scripts/pm.mjs build` succeeds.

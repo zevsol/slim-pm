@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-02T09:47:22+08:00",
+  "updatedAt": "2026-12-02T12:22:59+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -175,6 +175,35 @@
       ]
     },
     {
+      "id": "P4.6",
+      "parent": "P4",
+      "title": "建立 AI 协作契约与本地原型留档规范（AGENTS.md、CLAUDE.md、DEC-010、docs/*.html 仅留本地）",
+      "status": "done",
+      "note": "Added AGENTS.md, CLAUDE.md, DEC-010 & gitignored local docs/*.html",
+      "priority": "P0",
+      "tags": [
+        "docs",
+        "workflow"
+      ],
+      "doc": "DEC-010"
+    },
+    {
+      "id": "P4.7",
+      "parent": "P4",
+      "title": "同步 main、修复 P6.4 过时测试与 LF 换行并将 P5/P6 升级通过 PR 合入 main",
+      "status": "done",
+      "note": "Synced main, aligned 5 stale P6.4 UI test selectors & LF endings; 25/25 tests pass",
+      "priority": "P0",
+      "dependsOn": [
+        "P4.6"
+      ],
+      "tags": [
+        "ci",
+        "ui",
+        "workflow"
+      ]
+    },
+    {
       "id": "P5",
       "parent": null,
       "title": "Data Model Light Extension & Web UI Refactor",
@@ -340,9 +369,9 @@
     {
       "id": "P7.1",
       "parent": "P7",
-      "title": "清理 docs/ 原型稿与施工残留，按第一人称用户视角重写中英文 README",
+      "title": "整理对外公开文档与施工残留，按第一人称用户视角重写中英文 README",
       "status": "todo",
-      "note": "移除 docs/*.html 原型稿，整理对外公开规划，强化作者痛点叙事与各 Agent 一行接入指南",
+      "note": "保持 docs/*.html 仅留本地不入库，整理对外公开规划，强化作者痛点叙事与各 Agent 一行接入指南",
       "priority": "P1",
       "tags": [
         "docs"

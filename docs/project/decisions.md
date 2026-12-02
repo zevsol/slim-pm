@@ -59,3 +59,8 @@
 - **Reason**: 守住零依赖与省 Token 边界，防止多 AI 并发覆盖，同时兼容任意外部规划工具且保证历史任务在 UI 不断链。
 - **Linked Task**: `P8.1`, `P8.2`, `P8.3`, `P8.4`
 - **Approved By**: @zevsol · Antigravity
+
+### DEC-010 | 2026-12-02 | Single-trunk GitHub Flow, AGENTS.md contract & local prototype retention
+- **Decision**: Adopt single-trunk `main` GitHub Flow (`CONTRIBUTING.md`, PR/Issue templates, `.gitattributes` LF lock), add `AGENTS.md` (+ `CLAUDE.md` pointer) enforcing task-first branching and architectural guardrails for all AI agents, and keep `docs/*.html` prototypes locally via `.gitignore` without committing them to the repo.
+- **Reason**: Keeps `main` releasable and prevents multi-agent conflicts or unguarded direct edits while preserving local design traceability.
+- **Linked Task**: `P4.6`, `P4.7`
