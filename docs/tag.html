@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"tertiary-container":"#8e9cb3","on-primary-fixed":"#001e2f","on-primary-container":"#003751","on-background":"#0b1c30","inverse-primary":"#89ceff","surface":"#f8f9ff","on-error-container":"#93000a","surface-dim":"#cbdbf5","primary-container":"#0ea5e9","tertiary-fixed-dim":"#b9c7df","primary-fixed-dim":"#89ceff","tertiary":"#515f74","on-secondary-container":"#006f64","inverse-on-surface":"#eaf1ff","on-secondary-fixed-variant":"#005048","surface-bright":"#f8f9ff","surface-tint":"#006591","error":"#ba1a1a","surface-container-high":"#dce9ff","error-container":"#ffdad6","on-tertiary-fixed-variant":"#3a485b","on-error":"#ffffff","outline-variant":"#bec8d2","on-primary":"#ffffff","primary":"#006591","outline":"#6e7881","primary-fixed":"#c9e6ff","surface-container-lowest":"#ffffff","on-surface-variant":"#3e4850","on-surface":"#0b1c30","surface-container-low":"#eff4ff","surface-container-highest":"#d3e4fe","secondary-fixed":"#71f8e4","surface-container":"#e5eeff","inverse-surface":"#213145","on-tertiary-container":"#263446","on-secondary":"#ffffff","on-tertiary-fixed":"#0d1c2e","secondary":"#006b5f","on-secondary-fixed":"#00201c","background":"#f8f9ff","on-primary-fixed-variant":"#004c6e","on-tertiary":"#ffffff","surface-variant":"#d3e4fe","secondary-container":"#6df5e1","secondary-fixed-dim":"#4fdbc8","tertiary-fixed":"#d5e3fc"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-xl":"2.5rem","space-md":"1rem","space-lg":"1.5rem","space-xs":"0.25rem","gutter-desktop":"1.5rem","space-sm":"0.5rem","margin":"1rem","gutter":"1rem","margin-desktop":"2rem"},"fontFamily":{"body-sm":["Inter"],"headline-sm":["Inter"],"label-sm":["Inter"],"code-sm":["JetBrains Mono"],"headline-md":["Inter"],"label-md":["Inter"],"headline-xl":["Inter"],"body-lg":["Inter"],"headline-lg":["Inter"],"body-md":["Inter"]},"fontSize":{"body-sm":["13px",{"lineHeight":"18px","fontWeight":"400"}],"headline-sm":["15px",{"lineHeight":"22px","letterSpacing":"-0.01em","fontWeight":"600"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.02em","fontWeight":"500"}],"code-sm":["12px",{"lineHeight":"16px","letterSpacing":"-0.01em","fontWeight":"500"}],"headline-md":["18px",{"lineHeight":"26px","letterSpacing":"-0.015em","fontWeight":"600"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.01em","fontWeight":"500"}],"headline-xl":["32px",{"lineHeight":"40px","letterSpacing":"-0.025em","fontWeight":"600"}],"body-lg":["16px",{"lineHeight":"26px","fontWeight":"400"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.02em","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"22px","fontWeight":"400"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased min-h-screen selection:bg-primary-fixed selection:text-on-primary-fixed"><header class="fixed top-0 left-0 right-0 h-14 bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.03)] z-50 flex items-center justify-between px-space-md select-none"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-sm"><img alt="slim-pm Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrA6wmyu2dHuil5LOfDevIvbj46CDlDzsS3KcSeIlWV4VnNFqCd7cabSH_LEDGS6nfNMCOJUBcIqRH1QtGB8uAOUY15xhOG9qSvc1TWZJWv17Fxl5HF0psqpTWlvSRxiBP9MA6IDgkKNqWj-X7i0F0RTQKoEzmI4IWP4qZEy7gmSixOgs4outMB8Z3QMp82pJPBsoqQ6u5S2qjybXmx-M25y_o4u5DSPtngCVih7lkbyog"/><span class="font-headline-sm text-headline-sm tracking-tight text-on-surface font-semibold">slim-pm</span></div><div class="flex items-center gap-space-xs px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-code-sm text-code-sm"><span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span><span>Local Daemon: Connected (Port 8420)</span></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm"><span class="material-symbols-outlined text-[16px] text-secondary">cloud_done</span><span>Synced</span></div><div class="flex items-center p-0.5 rounded-full bg-surface-container-low"><button class="px-2.5 py-0.5 rounded-full bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-[0_1px_3px_rgba(0,0,0,0.04)]">Light</button><button class="px-2.5 py-0.5 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-colors">Dark</button></div><div class="flex items-center pl-1"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGctq73gh5bg67VRx49F3PKEpeMrSQ956hW5dN1LInv6ifC2Pg2mpLO_bOMp8szoFFRs0PtGhBTqHootj4P9w7UrgJvNVSu0zq7xWsi7nnFJgTDvQTuJ6dQQra09wWse9p5zHjk58bP2gAEFV6IUQMlZ9AYzcJJCgElW0mnkG02yze8e-ET6ydPSut7dXZGD7Uw0OSLCgydxxNXnab_oPaIrRfhVpFImFcXw0cCHcr"/></div></div></header><aside class="fixed left-0 top-14 bottom-8 w-[220px] bg-surface-container-low/70 backdrop-blur-xl z-40 flex flex-col p-3 overflow-y-auto select-none"><div class="p-2.5 rounded-lg bg-surface-container-lowest shadow-[0_1px_3px_rgba(0,0,0,0.03)] mb-3"><div class="flex items-center justify-between mb-1.5"><div class="flex items-center gap-1.5 overflow-hidden"><span class="font-headline-sm text-[13px] leading-tight text-on-surface truncate font-semibold">slim-pm / core-v2</span></div><span class="font-code-sm text-[10px] px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant">main</span></div><div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm mb-1.5"><span>Progress</span><span class="font-code-sm text-[11px] text-secondary font-medium">15/17 · 88%</span></div><div class="w-full h-1 bg-surface-container rounded-full overflow-hidden"><div class="h-full bg-secondary rounded-full w-[88%]"></div></div></div><div class="px-2 py-1.5 rounded-lg bg-surface-container/60 mb-3 flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant"><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-primary-container"></span><span>1 doing</span></div><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-secondary"></span><span>14 done</span></div><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-outline-variant"></span><span>2 todo</span></div></div><div class="px-2 mb-1.5 font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant/80 font-semibold">Views</div><nav class="flex flex-col gap-0.5 mb-4" data-active-classes="bg-surface-container-lowest text-primary shadow-[0_1px_3px_rgba(0,0,0,0.04)] font-semibold"><a class="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-sm text-body-sm transition-all" data-path="focus" href="#"><span>Focus</span><span class="px-1.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-code-sm text-[11px] leading-none font-medium">3</span></a><a class="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-sm text-body-sm transition-all" data-path="stages" href="#"><span>Stages</span></a><a class="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-sm text-body-sm transition-all" data-path="by-tag" href="#"><span>By Tag</span></a><a class="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-sm text-body-sm transition-all" data-path="decisions" href="#"><span>Decisions</span><span class="font-code-sm text-[10px] text-on-surface-variant/70">DEC</span></a><a class="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-sm text-body-sm transition-all" data-path="docs" href="#"><span>Docs</span><span class="font-code-sm text-[10px] text-on-surface-variant/70">MD</span></a></nav><div class="px-2 mb-1.5 font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant/80 font-semibold">Tags</div><div class="flex flex-col gap-0.5"><button class="flex items-center justify-between px-2.5 py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-code-sm text-code-sm transition-all text-left"><span>#ui</span><span class="text-[11px] text-outline">6</span></button><button class="flex items-center justify-between px-2.5 py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-code-sm text-code-sm transition-all text-left"><span>#cli</span><span class="text-[11px] text-outline">4</span></button><button class="flex items-center justify-between px-2.5 py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-code-sm text-code-sm transition-all text-left"><span>#core</span><span class="text-[11px] text-outline">5</span></button><button class="flex items-center justify-between px-2.5 py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-code-sm text-code-sm transition-all text-left"><span>#release</span><span class="text-[11px] text-outline">2</span></button><button class="flex items-center justify-between px-2.5 py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-code-sm text-code-sm transition-all text-left"><span>#llm</span><span class="text-[11px] text-outline">3</span></button></div></aside><div class="pl-[220px]"><main class="w-full pt-14 pb-8 min-h-screen bg-surface"><div class="flex flex-col w-full">
+<div class="p-space-lg lg:p-margin-desktop flex flex-col gap-space-lg">
+<!-- Top Action & View Toolbar -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="font-headline-lg text-headline-lg tracking-tight text-on-surface">Tags &amp; Modules</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-code-sm text-code-sm font-semibold">17 Tasks Matrix</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Cross-cutting task matrix, dependency groupings, and module health across daemon runtime</p>
+</div>
+<!-- Action Row & Segmented Views -->
+<div class="flex flex-wrap items-center gap-2">
+<div class="flex items-center p-1 rounded-xl bg-surface-container shadow-sm">
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest text-primary shadow-sm font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[16px]">view_agenda</span>
+<span>Grouped Matrix</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[16px]">view_kanban</span>
+<span>Board</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[16px]">table_rows</span>
+<span>Table</span>
+</button>
+</div>
+<div class="h-6 w-px bg-surface-variant mx-1"></div>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-lowest text-on-surface hover:bg-surface-container shadow-sm font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[16px] text-tertiary">tune</span>
+<span>Batch</span>
+</button>
+<button class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary shadow-md hover:bg-primary/90 font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>New Tag</span>
+</button>
+</div>
+</div>
+<!-- Quick Search & Tag Chip Ribbon -->
+<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-surface-container-lowest shadow-sm">
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+<!-- Search Input -->
+<div class="relative flex-1 min-w-[260px] max-w-lg">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-on-surface-variant/70">search</span>
+<input class="w-full pl-9 pr-12 py-1.5 rounded-xl bg-surface text-on-surface placeholder:text-on-surface-variant/50 font-body-sm text-body-sm focus:outline-none focus:bg-surface-container-lowest focus:shadow-md transition-all" placeholder="Filter by tag, AST symbol, or keyword (Press 'T')..." type="text"/>
+<kbd class="absolute right-2.5 top-2 px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-code-sm text-[10px]">T</kbd>
+</div>
+<!-- Quick filter stats -->
+<div class="flex items-center gap-2 self-end sm:self-center font-code-sm text-[11px] text-on-surface-variant">
+<span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> 7 Active Tags</span>
+<span class="text-surface-variant">•</span>
+<span>Daemon v2.4.1</span>
+</div>
+</div>
+<!-- Tag Carousel Chips -->
+<div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+<!-- All Tasks -->
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all text-left whitespace-nowrap font-label-md text-label-md">
+<span>All Modules</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container text-on-surface font-code-sm text-[11px]">17</span>
+</button>
+<!-- Selected Tag: #ui -->
+<button class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary shadow-sm transition-all text-left whitespace-nowrap font-label-md text-label-md">
+<span class="w-2 h-2 rounded-full bg-secondary-fixed"></span>
+<span class="font-code-sm font-semibold">#ui</span>
+<span class="px-1.5 py-0.2 rounded-full bg-on-primary/20 text-on-primary font-code-sm text-[11px]">6</span>
+</button>
+<!-- Tag: #cli -->
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all text-left whitespace-nowrap font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="font-code-sm">#cli</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">4</span>
+</button>
+<!-- Tag: #core -->
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all text-left whitespace-nowrap font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+<span class="font-code-sm">#core</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">5</span>
+</button>
+<!-- Tag: #release -->
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all text-left whitespace-nowrap font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="font-code-sm">#release</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">2</span>
+</button>
+<!-- Tag: #llm -->
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all text-left whitespace-nowrap font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-fixed-dim"></span>
+<span class="font-code-sm">#llm</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">3</span>
+</button>
+<!-- Tag: #wasm -->
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all text-left whitespace-nowrap font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-fixed-dim"></span>
+<span class="font-code-sm">#wasm</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">2</span>
+</button>
+<!-- Tag: #security -->
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all text-left whitespace-nowrap font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+<span class="font-code-sm">#security</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">1</span>
+</button>
+</div>
+</div>
+<!-- Active Tag Health & Context Metric Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md">
+<!-- Card 1: Active Tag Summary -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Active Tag Overview</span>
+<div class="flex items-baseline gap-2 mt-1">
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface">#ui</span>
+<span class="font-code-sm text-[12px] text-secondary font-medium">83% Velocity</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-xl bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">layers</span>
+</div>
+</div>
+<div class="mt-4 pt-3 flex flex-col gap-2">
+<div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden flex">
+<div class="bg-secondary h-full" style="width: 50%"></div>
+<div class="bg-primary-container h-full" style="width: 33%"></div>
+<div class="bg-surface-variant h-full" style="width: 17%"></div>
+</div>
+<div class="flex items-center justify-between font-code-sm text-[11px] text-on-surface-variant">
+<span>3 Done</span>
+<span>2 Doing</span>
+<span>1 Todo</span>
+</div>
+</div>
+</div>
+<!-- Card 2: Co-Tag Intersections -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Cross-Module Touchpoints</span>
+<div class="flex items-baseline gap-2 mt-1">
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface">4 Couplings</span>
+<span class="font-code-sm text-[12px] text-primary font-medium">High Cohesion</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-xl bg-secondary-container flex items-center justify-center text-on-secondary-container">
+<span class="material-symbols-outlined text-[20px]">hub</span>
+</div>
+</div>
+<div class="mt-4 pt-3 flex items-center gap-2">
+<span class="px-2 py-1 rounded-lg bg-surface-container font-code-sm text-[11px] text-on-surface-variant flex items-center gap-1">
+<span class="font-medium text-primary">#core</span> (3)
+          </span>
+<span class="px-2 py-1 rounded-lg bg-surface-container font-code-sm text-[11px] text-on-surface-variant flex items-center gap-1">
+<span class="font-medium text-primary">#perf</span> (2)
+          </span>
+<span class="px-2 py-1 rounded-lg bg-surface-container font-code-sm text-[11px] text-on-surface-variant flex items-center gap-1">
+<span class="font-medium text-primary">#wasm</span> (1)
+          </span>
+</div>
+</div>
+<!-- Card 3: Codebase AST Impact -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">AST File Footprint</span>
+<div class="flex items-baseline gap-2 mt-1">
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface">8 Files</span>
+<span class="font-code-sm text-[12px] text-tertiary font-medium">1,240 LOC</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-xl bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed">
+<span class="material-symbols-outlined text-[20px]">code_blocks</span>
+</div>
+</div>
+<div class="mt-4 pt-3 flex items-center justify-between font-code-sm text-[11px] text-on-surface-variant">
+<span class="truncate">src/webview/inspector/*</span>
+<span class="text-secondary font-medium">Synced</span>
+</div>
+</div>
+<!-- Card 4: Architecture ADR / Dec Records -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Linked Decisions</span>
+<div class="flex items-baseline gap-2 mt-1">
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface">2 ADRs</span>
+<span class="font-code-sm text-[12px] text-secondary font-medium">Ratified</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">fact_check</span>
+</div>
+</div>
+<div class="mt-4 pt-3 flex items-center gap-2">
+<span class="px-2 py-0.5 rounded bg-primary-fixed/50 text-on-primary-fixed-variant font-code-sm text-[11px] font-semibold">DEC-019</span>
+<span class="px-2 py-0.5 rounded bg-primary-fixed/50 text-on-primary-fixed-variant font-code-sm text-[11px] font-semibold">DEC-022</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant truncate">Focus Trap &amp; UI</span>
+</div>
+</div>
+</div>
+<!-- Main Content Dual-Panel Grid -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+<!-- Left Column: Tasks Grouped by Tag Matrix (8 cols) -->
+<div class="xl:col-span-8 flex flex-col gap-space-lg">
+<!-- Primary Group: #ui -->
+<div class="flex flex-col gap-3">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container"></span>
+<h2 class="font-headline-md text-headline-md font-semibold text-on-surface">#ui · User Interface &amp; Interaction</h2>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-code-sm text-[11px]">6 tasks</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="p-1 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all">
+<span class="material-symbols-outlined text-[18px]">unfold_less</span>
+</button>
+</div>
+</div>
+<div class="flex flex-col gap-2.5">
+<!-- Task 1: P5.1 (Doing · P0-Urgent) -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-start gap-3">
+<div class="pt-0.5">
+<button class="w-4 h-4 rounded-full border border-primary flex items-center justify-center hover:bg-primary/10 transition-all">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+</button>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="font-code-sm text-code-sm font-semibold text-on-surface">P5.1</span>
+<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-[10px] font-semibold tracking-wide">P0 · URGENT</span>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-code-sm text-[11px]">Stage 5</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Implement slide-over inspector keyboard shortcuts &amp; focus trap</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<span class="px-2 py-1 rounded-lg bg-surface-container text-primary font-code-sm text-[11px] font-medium flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">fork_right</span> feat/inspector-shortcuts
+                  </span>
+</div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t-0 bg-surface-container-low/40 p-2.5 rounded-xl">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-code-sm text-[11px] font-medium">#ui</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">#a11y</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">#core</span>
+</div>
+<div class="flex items-center gap-3">
+<div class="flex items-center gap-2">
+<div class="w-20 bg-surface-container rounded-full h-1.5 overflow-hidden">
+<div class="bg-primary-container h-full w-[66%]"></div>
+</div>
+<span class="font-code-sm text-[11px] text-on-surface-variant">2/3 subtasks</span>
+</div>
+<span class="text-surface-variant">•</span>
+<div class="flex items-center gap-1 font-code-sm text-[11px] text-secondary font-medium">
+<span class="material-symbols-outlined text-[14px]">smart_toy</span> Agent Executing
+                  </div>
+</div>
+</div>
+</div>
+<!-- Task 2: P5.2 (Todo · P1-High) -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-start gap-3">
+<div class="pt-0.5">
+<button class="w-4 h-4 rounded-full border border-outline-variant hover:border-primary transition-all"></button>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="font-code-sm text-code-sm font-semibold text-on-surface">P5.2</span>
+<span class="px-2 py-0.5 rounded-full bg-[#fef3c7] text-[#d97706] font-label-sm text-[10px] font-semibold tracking-wide">P1 · HIGH</span>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-code-sm text-[11px]">Stage 5</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Virtualize Markmap SVG renderer for &gt;1000 AST nodes</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Unlocks visual zoom performance and renders interactive canvas without frame drops.</p>
+</div>
+</div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-2 bg-surface-container-low/40 p-2.5 rounded-xl">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-code-sm text-[11px] font-medium">#ui</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">#perf</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">#markmap</span>
+</div>
+<div class="flex items-center gap-2 font-code-sm text-[11px] text-on-surface-variant">
+<span>Prerequisite: P4.2 DAG Ordering</span>
+</div>
+</div>
+</div>
+<!-- Task 3: P4.3 (Doing · P0-Urgent) Cross-tagged with #core -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-start gap-3">
+<div class="pt-0.5">
+<button class="w-4 h-4 rounded-full border border-primary flex items-center justify-center hover:bg-primary/10 transition-all">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+</button>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="font-code-sm text-code-sm font-semibold text-on-surface">P4.3</span>
+<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-[10px] font-semibold tracking-wide">P0 · URGENT</span>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-code-sm text-[11px]">Stage 4</span>
+<span class="px-2 py-0.5 rounded-md bg-primary-fixed/40 text-on-primary-fixed-variant font-code-sm text-[10px] font-semibold">DEC-019</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Implement streaming AST diffing for multi-file patches</span>
+</div>
+</div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-2 bg-surface-container-low/40 p-2.5 rounded-xl">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-code-sm text-[11px] font-medium">#ui</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">#core</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">#cli</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">#wasm</span>
+</div>
+<div class="flex items-center gap-2 font-code-sm text-[11px] text-secondary font-medium">
+<span class="material-symbols-outlined text-[14px]">bolt</span> 4 Modules Impacted
+                </div>
+</div>
+</div>
+<!-- Task 4: P5.4 (Done · P1-High) -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm opacity-80 hover:opacity-100 transition-all flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-start gap-3">
+<div class="pt-0.5">
+<div class="w-4 h-4 rounded-full bg-secondary text-on-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-[12px] font-bold">check</span>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="font-code-sm text-code-sm font-semibold text-on-surface line-through">P5.4</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[10px]">P1 · HIGH</span>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-code-sm text-[11px]">Stage 5</span>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-code-sm text-[10px]">DEC-020</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface/80 line-through">Things 3 inspired pastel pill palette &amp; translucent sidebar</span>
+</div>
+</div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-2 bg-surface-container-low/40 p-2.5 rounded-xl">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-code-sm text-[11px] font-medium">#ui</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">#design</span>
+</div>
+<div class="flex items-center gap-1 font-code-sm text-[11px] text-on-surface-variant">
+<span>Merged in main @ commit 49fa2e</span>
+</div>
+</div>
+</div>
+<!-- Task 5: P5.3 (Todo · P2-Normal) -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-start gap-3">
+<div class="pt-0.5">
+<button class="w-4 h-4 rounded-full border border-outline-variant hover:border-primary transition-all"></button>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="font-code-sm text-code-sm font-semibold text-on-surface">P5.3</span>
+<span class="px-2 py-0.5 rounded-full bg-[#f1f5f9] text-[#475569] font-label-sm text-[10px] font-semibold">P2 · NORMAL</span>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-code-sm text-[11px]">Stage 5</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Keyboard shortcuts manager (J/K navigation, Space toggle)</span>
+</div>
+</div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-2 bg-surface-container-low/40 p-2.5 rounded-xl">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-code-sm text-[11px] font-medium">#ui</span>
+</div>
+<div class="flex items-center gap-1 font-code-sm text-[11px] text-on-surface-variant">
+<span>Ready for dispatch</span>
+</div>
+</div>
+</div>
+<!-- Task 6: P1.2 (Done · P2-Normal) -->
+<div class="p-4 rounded-2xl bg-surface-container-lowest shadow-sm opacity-80 hover:opacity-100 transition-all flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-start gap-3">
+<div class="pt-0.5">
+<div class="w-4 h-4 rounded-full bg-secondary text-on-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-[12px] font-bold">check</span>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="font-code-sm text-code-sm font-semibold text-on-surface line-through">P1.2</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[10px]">P2 · NORMAL</span>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-code-sm text-[11px]">Stage 1</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface/80 line-through">Custom SVG icon sprite loader and tree-shaking</span>
+</div>
+</div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-2 bg-surface-container-low/40 p-2.5 rounded-xl">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-code-sm text-[11px] font-medium">#ui</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">#perf</span>
+</div>
+<div class="flex items-center gap-1 font-code-sm text-[11px] text-on-surface-variant">
+<span>Released in v0.9.1</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Collapsible Secondary Group: #core -->
+<div class="flex flex-col gap-3">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary"></span>
+<h2 class="font-headline-md text-headline-md font-semibold text-on-surface">#core · Rust Daemon &amp; Merkle DAG</h2>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">5 tasks</span>
+</div>
+<button class="p-1 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all">
+<span class="material-symbols-outlined text-[18px]">expand_more</span>
+</button>
+</div>
+<div class="flex flex-col gap-2">
+<!-- Summary card for collapsed state -->
+<div class="p-3.5 rounded-2xl bg-surface-container-lowest/60 hover:bg-surface-container-lowest transition-all shadow-sm flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-code-sm text-code-sm text-on-surface font-semibold">P4.1</span>
+<span class="font-body-md text-body-md text-on-surface">Local daemon Unix socket IPC with zero-copy ring buffers</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[11px] font-medium">Done</span>
+</div>
+<div class="p-3.5 rounded-2xl bg-surface-container-lowest/60 hover:bg-surface-container-lowest transition-all shadow-sm flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-code-sm text-code-sm text-on-surface font-semibold">P4.2</span>
+<span class="font-body-md text-body-md text-on-surface">Deterministic task ordering via Merkle DAG serialization</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-[11px] font-medium">Review</span>
+</div>
+<div class="p-3.5 rounded-2xl bg-surface-container-lowest/60 hover:bg-surface-container-lowest transition-all shadow-sm flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-code-sm text-code-sm text-on-surface font-semibold">P4.4</span>
+<span class="font-body-md text-body-md text-on-surface">Sandboxed bash execution with memory limits and seccomp filters</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[11px] font-medium">Todo · P1</span>
+</div>
+</div>
+</div>
+<!-- Collapsible Tertiary Group: #cli -->
+<div class="flex flex-col gap-3">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+<h2 class="font-headline-md text-headline-md font-semibold text-on-surface">#cli · Terminal &amp; Developer Experience</h2>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">4 tasks</span>
+</div>
+<button class="p-1 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all">
+<span class="material-symbols-outlined text-[18px]">expand_more</span>
+</button>
+</div>
+<div class="p-3.5 rounded-2xl bg-surface-container-lowest/60 hover:bg-surface-container-lowest transition-all shadow-sm flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-code-sm text-code-sm text-on-surface font-semibold">P2.1</span>
+<span class="font-body-md text-body-md text-on-surface">Interactive TUI diff viewer with syntax highlighting and hunk staging</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[11px] font-medium">Done</span>
+</div>
+</div>
+</div>
+<!-- Right Column: Inspector Panel (4 cols) -->
+<div class="xl:col-span-4 flex flex-col gap-space-md">
+<!-- Inspector Card -->
+<div class="p-5 rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col gap-5">
+<!-- Tag Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-3.5 h-3.5 rounded-md bg-primary-container"></div>
+<div>
+<span class="font-headline-md text-headline-md font-bold text-on-surface">#ui Tag Inspector</span>
+<p class="font-code-sm text-[11px] text-on-surface-variant">Module ID: mod_ui_webview_core</p>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all" title="Edit tag metadata">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all" title="Merge tag">
+<span class="material-symbols-outlined text-[18px]">merge_type</span>
+</button>
+</div>
+</div>
+<!-- Health & Distribution Chart -->
+<div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col gap-3">
+<div class="flex items-center justify-between font-label-sm text-label-sm font-semibold">
+<span class="text-on-surface">Work Allocation</span>
+<span class="text-secondary font-code-sm">83% Health</span>
+</div>
+<!-- Distribution Visual -->
+<div class="flex items-center gap-1 h-3 rounded-lg overflow-hidden bg-surface-container">
+<div class="h-full bg-secondary" style="width: 50%" title="50% Done"></div>
+<div class="h-full bg-primary-container" style="width: 33%" title="33% In Progress"></div>
+<div class="h-full bg-surface-variant" style="width: 17%" title="17% Todo"></div>
+</div>
+<div class="grid grid-cols-3 gap-2 pt-1 text-center font-code-sm text-[11px]">
+<div class="flex flex-col">
+<span class="text-on-surface-variant text-[10px] uppercase">Done</span>
+<span class="font-semibold text-secondary">3 tasks</span>
+</div>
+<div class="flex flex-col">
+<span class="text-on-surface-variant text-[10px] uppercase">Doing</span>
+<span class="font-semibold text-primary">2 tasks</span>
+</div>
+<div class="flex flex-col">
+<span class="text-on-surface-variant text-[10px] uppercase">Todo</span>
+<span class="font-semibold text-tertiary">1 task</span>
+</div>
+</div>
+</div>
+<!-- Dependency Graph Snippet -->
+<div class="flex flex-col gap-2.5">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">DAG Prerequisite Chain</span>
+<div class="p-3 rounded-xl bg-surface flex flex-col gap-2 font-code-sm text-[11px]">
+<div class="flex items-center justify-between text-on-surface-variant">
+<span class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-tertiary">account_tree</span>
+<span>#core: P4.2 (Merkle DAG)</span>
+</span>
+<span class="text-secondary">Ready</span>
+</div>
+<div class="pl-4 flex items-center gap-1 text-outline">
+<span class="material-symbols-outlined text-[14px]">south</span>
+<span>Unblocks UI stream</span>
+</div>
+<div class="flex items-center justify-between text-on-surface font-medium bg-surface-container-lowest p-2 rounded-lg shadow-sm">
+<span class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span>#ui: P5.1 Focus Trap</span>
+</span>
+<span class="text-primary font-semibold">In Progress</span>
+</div>
+</div>
+</div>
+<!-- Quick Multi-Tag Intersection Filter -->
+<div class="flex flex-col gap-2.5">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Intersection Filters (AND)</span>
+<div class="flex flex-col gap-1.5">
+<label class="flex items-center justify-between p-2 rounded-xl hover:bg-surface-container-low cursor-pointer transition-all">
+<div class="flex items-center gap-2">
+<input checked="" class="w-4 h-4 rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+<span class="font-code-sm text-code-sm text-on-surface">#ui + #core</span>
+</div>
+<span class="font-code-sm text-[11px] text-on-surface-variant">3 matches</span>
+</label>
+<label class="flex items-center justify-between p-2 rounded-xl hover:bg-surface-container-low cursor-pointer transition-all">
+<div class="flex items-center gap-2">
+<input class="w-4 h-4 rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+<span class="font-code-sm text-code-sm text-on-surface">#ui + #perf</span>
+</div>
+<span class="font-code-sm text-[11px] text-on-surface-variant">2 matches</span>
+</label>
+<label class="flex items-center justify-between p-2 rounded-xl hover:bg-surface-container-low cursor-pointer transition-all">
+<div class="flex items-center gap-2">
+<input class="w-4 h-4 rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+<span class="font-code-sm text-code-sm text-on-surface">#ui + #wasm</span>
+</div>
+<span class="font-code-sm text-[11px] text-on-surface-variant">1 match</span>
+</label>
+</div>
+</div>
+<!-- Recent AST Codebase Touches -->
+<div class="flex flex-col gap-2.5">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Recent File Modifications</span>
+<div class="flex flex-col gap-2">
+<div class="p-2.5 rounded-xl bg-surface flex items-start justify-between">
+<div class="flex flex-col min-w-0">
+<span class="font-code-sm text-[11px] text-on-surface font-semibold truncate">inspector_overlay.tsx</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant truncate">feat: trap Tab navigation within flyout</span>
+</div>
+<span class="font-code-sm text-[10px] text-on-surface-variant whitespace-nowrap ml-2">12m ago</span>
+</div>
+<div class="p-2.5 rounded-xl bg-surface flex items-start justify-between">
+<div class="flex flex-col min-w-0">
+<span class="font-code-sm text-[11px] text-on-surface font-semibold truncate">markmap_view.rs</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant truncate">perf: enable virtualized canvas clipping</span>
+</div>
+<span class="font-code-sm text-[10px] text-on-surface-variant whitespace-nowrap ml-2">1h ago</span>
+</div>
+</div>
+</div>
+<!-- Bottom Agent Action Bar -->
+<div class="pt-2">
+<button class="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-surface-container text-primary hover:bg-primary hover:text-on-primary font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[16px]">smart_toy</span>
+<span>Audit #ui Task Dependencies</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Dynamic sync with the App Shell sidebar
+  (function() {
+    const navItems = document.querySelectorAll('aside nav a');
+    navItems.forEach(item => {
+      if (item.getAttribute('data-path') === 'by-tag') {
+        item.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-surface-container-lowest text-primary shadow-[0_1px_3px_rgba(0,0,0,0.04)] font-semibold font-body-sm text-body-sm transition-all';
+        // Add subtle indicator icon
+        if (!item.querySelector('.active-dot')) {
+          const badge = document.createElement('span');
+          badge.className = 'active-dot px-1.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-code-sm text-[10px] leading-none font-bold';
+          badge.textContent = '7';
+          item.appendChild(badge);
+        }
+      } else {
+        item.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-sm text-body-sm transition-all';
+        const dot = item.querySelector('.active-dot');
+        if (dot) dot.remove();
+      }
+    });
+  })();
+</script></main></div><footer class="fixed bottom-0 left-0 right-0 h-8 bg-surface-container-lowest/90 backdrop-blur-md shadow-[0_-1px_6px_rgba(0,0,0,0.02)] z-50 flex items-center justify-between px-space-md select-none font-code-sm text-code-sm text-on-surface-variant"><div class="flex items-center gap-space-sm"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span><span>Local SQLite: .slim/project.db</span><span class="text-outline-variant">·</span><span>Latency 1.2ms</span></div><div class="flex items-center gap-1.5 text-on-surface-variant"><span class="material-symbols-outlined text-[14px] text-secondary">check_circle</span><span>Auto-saved</span></div></footer></body></html>

@@ -9,6 +9,7 @@
 - **Decision**: <What was decided>
 - **Reason**: <One-sentence rationale>
 - **Linked Task**: <e.g. P1.1 / none>
+- **Approved By**: <Optional: @github-handle · Agent (model/session)>
 ```
 
 ---

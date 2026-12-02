@@ -60,11 +60,17 @@ npx slim-pm init [--project "My App"] [--force]
 # Query unblocked tasks (AI-friendly compact JSON)
 npx slim-pm next --json
 
-# Print full task tree (optionally filtered)
-npx slim-pm list [todo|doing|done|blocked|dropped] [--priority P0|P1|P2]
+# Print full task tree (optionally filtered by status, priority, tag, or keyword)
+npx slim-pm list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag ui] [--search auth]
 
 # Add a subtask (auto-increments ID: P1 -> P1.1, P1.2...)
-npx slim-pm add P1 "Implement auth flow" --priority P0 --depends P1.1 --note "JWT + smoke test"
+npx slim-pm add P1 "Implement auth flow" --priority P0 --depends P1.1 --tags auth,api --doc "docs/auth.md" --note "JWT + smoke test"
+
+# Edit any task (title, tags, linked doc, priority, note, fold)
+npx slim-pm edit P1.1 --tags auth,core --doc "DEC-002" --note "Updated scope"
+
+# Remove a task (--force deletes subtrees and cleans dangling dependsOn)
+npx slim-pm remove P1.3 [--force]
 
 # Update leaf status / priority / dependencies & rebuild Markmap
 npx slim-pm set P1.1 done --note "Verified locally"

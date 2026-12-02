@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -12,14 +13,15 @@ const PACKAGE_ROOT = path.resolve(__dirname, "..");
 const RESOURCES_DIR = path.resolve(PACKAGE_ROOT, "resources");
 const FALLBACK_VERSION = "0.1.0";
 
-const VALID_STATUSES = ["todo", "doing", "done", "blocked", "dropped"];
+const VALID_STATUSES = ["todo", "doing", "review", "done", "blocked", "dropped"];
 const VALID_PRIORITIES = ["P0", "P1", "P2"];
 const VALID_INSTALL_TARGETS = ["agents", "claude", "cursor"];
-const BOOLEAN_FLAGS = new Set(["fold", "force", "json", "dry-run", "global", "help", "version"]);
+const BOOLEAN_FLAGS = new Set(["fold", "unfold", "force", "json", "dry-run", "global", "help", "version"]);
 const PRIO_RANK = { P0: 0, P1: 1, P2: 2 };
 const STATUS_META = {
   todo: { icon: "⬜", label: "Todo" },
   doing: { icon: "🚧", label: "Doing" },
+  review: { icon: "🔍", label: "Review" },
   done: { icon: "✅", label: "Done" },
   blocked: { icon: "⛔", label: "Blocked" },
   dropped: { icon: "🗑️", label: "Dropped" }
@@ -53,7 +55,11 @@ function writeFileAtomic(targetPath, content) {
   const base = path.basename(targetPath);
   const tmpPath = path.join(dir, `.${base}.${process.pid}.tmp`);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(tmpPath, content, "utf8");
+  if (Buffer.isBuffer(content)) {
+    fs.writeFileSync(tmpPath, content);
+  } else {
+    fs.writeFileSync(tmpPath, content, "utf8");
+  }
   fs.renameSync(tmpPath, targetPath);
 }
 
@@ -118,6 +124,45 @@ function normalizeDepends(raw) {
         .map((s) => s.trim());
   const cleaned = list.filter((s) => s && s.toLowerCase() !== "none");
   return Array.from(new Set(cleaned));
+}
+
+function normalizeTags(raw) {
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (raw === null) {
+    return [];
+  }
+  const list = Array.isArray(raw)
+    ? raw.map((s) => String(s).trim())
+    : String(raw)
+        .split(",")
+        .map((s) => s.trim());
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const clean = item.replace(/^#+/, "").trim();
+    if (!clean || clean.toLowerCase() === "none") continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  return out;
+}
+
+function normalizeDoc(raw) {
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (raw === null) {
+    return "";
+  }
+  const clean = String(raw).trim();
+  if (!clean || clean.toLowerCase() === "none") {
+    return "";
+  }
+  return clean;
 }
 
 function loadTemplate(name, fallback) {
@@ -235,6 +280,14 @@ function validateData(data) {
         throw new Error(`Task ${task.id} cannot depend on itself.`);
       }
     }
+    if (task.tags !== undefined && task.tags !== null) {
+      if (!Array.isArray(task.tags) || task.tags.some((tg) => typeof tg !== "string" || !tg.trim())) {
+        throw new Error(`Task ${task.id} has invalid tags array.`);
+      }
+    }
+    if (task.doc !== undefined && task.doc !== null && typeof task.doc !== "string") {
+      throw new Error(`Task ${task.id} has invalid doc string.`);
+    }
     byId.set(task.id, task);
   }
 
@@ -319,6 +372,8 @@ function buildTree(data) {
       order,
       priority: VALID_PRIORITIES.includes(t.priority) ? t.priority : null,
       dependsOn: Array.isArray(t.dependsOn) ? [...t.dependsOn] : [],
+      tags: normalizeTags(Array.isArray(t.tags) ? t.tags : []) || [],
+      doc: typeof t.doc === "string" ? t.doc.trim() : "",
       note: typeof t.note === "string" ? t.note.trim() : "",
       fold: Boolean(t.fold),
       children: [],
@@ -353,6 +408,7 @@ function buildTree(data) {
     let total = 0;
     let hasBlocked = false;
     let hasDoing = false;
+    let hasReview = false;
     let allDropped = true;
 
     for (const child of node.children) {
@@ -362,6 +418,7 @@ function buildTree(data) {
       if (child.computedStatus !== "dropped") allDropped = false;
       if (child.computedStatus === "blocked") hasBlocked = true;
       if (child.computedStatus === "doing") hasDoing = true;
+      if (child.computedStatus === "review") hasReview = true;
     }
 
     node.doneCount = done;
@@ -370,7 +427,9 @@ function buildTree(data) {
     if (allDropped) node.computedStatus = "dropped";
     else if (total > 0 && done === total) node.computedStatus = "done";
     else if (hasBlocked) node.computedStatus = "blocked";
-    else if (hasDoing || done > 0) node.computedStatus = "doing";
+    else if (hasDoing) node.computedStatus = "doing";
+    else if (hasReview) node.computedStatus = "review";
+    else if (done > 0) node.computedStatus = "doing";
     else node.computedStatus = "todo";
   }
 
@@ -382,16 +441,29 @@ function buildTree(data) {
     projectTotal += root.totalCount;
   }
 
+  const tagMap = new Map();
+  const counts = { todo: 0, doing: 0, review: 0, done: 0, blocked: 0, dropped: 0, ready: 0 };
   for (const node of nodesById.values()) {
-    if (!node.isParent && (node.computedStatus === "todo" || node.computedStatus === "doing")) {
-      node.isReady = node.dependsOn.every((depId) => {
-        const dep = nodesById.get(depId);
-        return dep && dep.computedStatus === "done";
-      });
+    for (const tg of node.tags) {
+      const k = tg.toLowerCase();
+      if (!tagMap.has(k)) tagMap.set(k, tg);
+    }
+    if (!node.isParent) {
+      if (Object.prototype.hasOwnProperty.call(counts, node.computedStatus)) {
+        counts[node.computedStatus]++;
+      }
+      if (node.computedStatus === "todo" || node.computedStatus === "doing") {
+        node.isReady = node.dependsOn.every((depId) => {
+          const dep = nodesById.get(depId);
+          return dep && dep.computedStatus === "done";
+        });
+        if (node.isReady) counts.ready++;
+      }
     }
   }
 
-  return { roots, nodesById, projectDone, projectTotal };
+  const allTags = Array.from(tagMap.values()).sort((a, b) => a.localeCompare(b));
+  return { roots, nodesById, projectDone, projectTotal, allTags, counts };
 }
 
 function getReadyLeaves(tree) {
@@ -413,6 +485,30 @@ function getReadyLeaves(tree) {
   return ready;
 }
 
+function formatReadyTask(node) {
+  const item = {
+    id: node.id,
+    title: node.title,
+    status: node.computedStatus,
+    priority: node.priority,
+    dependsOn: node.dependsOn,
+    note: node.note
+  };
+  if (node.tags.length > 0) item.tags = node.tags;
+  if (node.doc) item.doc = node.doc;
+  return item;
+}
+
+function serializeNextPayload(tree) {
+  const ready = getReadyLeaves(tree);
+  return {
+    progress: `${tree.projectDone}/${tree.projectTotal}`,
+    readyCount: ready.length,
+    next: ready[0] ? formatReadyTask(ready[0]) : null,
+    ready: ready.map(formatReadyTask)
+  };
+}
+
 function escapeInline(text) {
   return text.replace(/\r?\n+/g, " ").trim();
 }
@@ -420,6 +516,11 @@ function escapeInline(text) {
 function formatTitle(title, status) {
   const safe = escapeInline(title);
   return status === "dropped" ? `~~${safe}~~` : safe;
+}
+
+function formatMarkmapTags(tags) {
+  if (!Array.isArray(tags) || tags.length === 0) return "";
+  return " " + tags.map((tg) => `\`#${escapeInline(tg)}\``).join(" ");
 }
 
 function renderMarkmap(data) {
@@ -443,23 +544,31 @@ function renderMarkmap(data) {
     const meta = STATUS_META[node.computedStatus] || STATUS_META.todo;
     const title = formatTitle(node.title, node.computedStatus);
     const prioTag = node.priority ? ` \`[${node.priority}]\`` : "";
+    const tagSuffix = formatMarkmapTags(node.tags);
     const depTag = node.dependsOn.length > 0 ? ` *(after: ${node.dependsOn.join(", ")})*` : "";
     const shouldFold = node.fold || node.computedStatus === "done" || node.computedStatus === "dropped";
 
     if (node.isParent) {
       const foldMarker = shouldFold ? " <!-- markmap: fold -->" : "";
       lines.push(
-        `${indent}- ${meta.icon} **${node.id}**${prioTag} ${title} (\`${node.doneCount}/${node.totalCount}\`)${foldMarker}`
+        `${indent}- ${meta.icon} **${node.id}**${prioTag} ${title}${tagSuffix} (\`${node.doneCount}/${node.totalCount}\`)${foldMarker}`
       );
+      if (node.doc) {
+        lines.push(`${indent}  - Doc: \`${escapeInline(node.doc)}\``);
+      }
       for (const child of node.children) {
         renderChild(child, depth + 1);
       }
       return;
     }
 
+    const hasDoc = Boolean(node.doc);
     const hasNote = Boolean(node.note);
-    const foldMarker = shouldFold || hasNote ? " <!-- markmap: fold -->" : "";
-    lines.push(`${indent}- ${meta.icon} **${node.id}**${prioTag} ${title}${depTag}${foldMarker}`);
+    const foldMarker = shouldFold || hasNote || hasDoc ? " <!-- markmap: fold -->" : "";
+    lines.push(`${indent}- ${meta.icon} **${node.id}**${prioTag} ${title}${tagSuffix}${depTag}${foldMarker}`);
+    if (hasDoc) {
+      lines.push(`${indent}  - Doc: \`${escapeInline(node.doc)}\``);
+    }
     if (hasNote) {
       lines.push(`${indent}  - Note: ${escapeInline(node.note)}`);
     }
@@ -469,17 +578,20 @@ function renderMarkmap(data) {
     const meta = STATUS_META[root.computedStatus] || STATUS_META.todo;
     const title = formatTitle(root.title, root.computedStatus);
     const prioTag = root.priority ? ` [${root.priority}]` : "";
+    const tagSuffix = formatMarkmapTags(root.tags);
     const shouldFold = root.fold || root.computedStatus === "done" || root.computedStatus === "dropped";
     const foldMarker = shouldFold ? " <!-- markmap: fold -->" : "";
     const progress = root.isParent ? ` (\`${root.doneCount}/${root.totalCount}\`)` : "";
 
-    lines.push(`## ${meta.icon} ${root.id}${prioTag} ${title}${progress}${foldMarker}`);
+    lines.push(`## ${meta.icon} ${root.id}${prioTag} ${title}${tagSuffix}${progress}${foldMarker}`);
     if (root.children.length > 0) {
+      if (root.doc) lines.push(`- Doc: \`${escapeInline(root.doc)}\``);
       for (const child of root.children) {
         renderChild(child, 0);
       }
-    } else if (root.note) {
-      lines.push(`- Note: ${escapeInline(root.note)}`);
+    } else {
+      if (root.doc) lines.push(`- Doc: \`${escapeInline(root.doc)}\``);
+      if (root.note) lines.push(`- Note: ${escapeInline(root.note)}`);
     }
     lines.push("");
   }
@@ -490,9 +602,12 @@ function renderMarkmap(data) {
 function saveAndBuild(paths, data) {
   data.updatedAt = nowLocalIso();
   validateData(data);
-  writeFileAtomic(paths.tasksPath, JSON.stringify(data, null, 2) + "\n");
-  writeFileAtomic(paths.markmapPath, renderMarkmap(data));
-  return buildTree(data);
+  const tree = buildTree(data);
+  const tasksJson = JSON.stringify(data, null, 2) + "\n";
+  const markmapMd = renderMarkmap(data);
+  writeFileAtomic(paths.tasksPath, tasksJson);
+  writeFileAtomic(paths.markmapPath, markmapMd);
+  return tree;
 }
 
 function nextChildId(data, parentId) {
@@ -591,6 +706,8 @@ function applyAddTask(paths, data, parentArg, title, opts = {}) {
 
   const priority = normalizePriority(opts.priority);
   const deps = normalizeDepends(opts.depends);
+  const tags = normalizeTags(opts.tags);
+  const doc = normalizeDoc(opts.doc);
   const newTask = {
     id: newId,
     parent: parentId,
@@ -600,11 +717,111 @@ function applyAddTask(paths, data, parentArg, title, opts = {}) {
   };
   if (priority !== null) newTask.priority = priority;
   if (deps && deps.length > 0) newTask.dependsOn = deps;
+  if (tags && tags.length > 0) newTask.tags = tags;
+  if (doc) newTask.doc = doc;
   if (opts.fold) newTask.fold = true;
 
   insertAfterSubtree(data.tasks, parentId, newTask);
   const tree = saveAndBuild(paths, data);
   return { newTask, tree };
+}
+
+function applyEditTask(paths, data, id, opts = {}) {
+  const tree = buildTree(data);
+  const node = tree.nodesById.get(id);
+  if (!node) throw new Error(`Task not found: ${id}`);
+  const target = data.tasks.find((t) => t.id === id);
+
+  if (opts.title !== undefined) {
+    const cleanTitle = typeof opts.title === "string" ? opts.title.trim() : "";
+    if (!cleanTitle) throw new Error("Task title cannot be empty.");
+    target.title = cleanTitle;
+  }
+  if (opts.status !== undefined && opts.status !== null && opts.status !== "") {
+    if (node.isParent) throw new Error(`Task ${id} is a parent node; update its leaf children instead.`);
+    if (!VALID_STATUSES.includes(opts.status)) {
+      throw new Error(`Invalid status "${opts.status}". Allowed: ${VALID_STATUSES.join(", ")}`);
+    }
+    target.status = opts.status;
+  }
+  if (opts.priority !== undefined) {
+    const cleanPrio = normalizePriority(opts.priority);
+    if (cleanPrio === null) delete target.priority;
+    else target.priority = cleanPrio;
+  }
+  if (opts.depends !== undefined) {
+    const deps = normalizeDepends(opts.depends);
+    if (deps.length === 0) delete target.dependsOn;
+    else target.dependsOn = deps;
+  }
+  if (opts.note !== undefined) {
+    target.note = typeof opts.note === "string" ? opts.note.trim() : "";
+  }
+  if (opts.tags !== undefined) {
+    const tags = normalizeTags(opts.tags);
+    if (tags.length === 0) delete target.tags;
+    else target.tags = tags;
+  }
+  if (opts.doc !== undefined) {
+    const doc = normalizeDoc(opts.doc);
+    if (!doc) delete target.doc;
+    else target.doc = doc;
+  }
+  if (opts.fold !== undefined) {
+    if (opts.fold) target.fold = true;
+    else delete target.fold;
+  }
+  return saveAndBuild(paths, data);
+}
+
+function applyRemoveTask(paths, data, id, opts = {}) {
+  const target = data.tasks.find((t) => t.id === id);
+  if (!target) throw new Error(`Task not found: ${id}`);
+
+  const toDelete = new Set([id]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const t of data.tasks) {
+      if (t.parent !== null && toDelete.has(t.parent) && !toDelete.has(t.id)) {
+        toDelete.add(t.id);
+        added = true;
+      }
+    }
+  }
+
+  if (toDelete.size > 1 && !opts.force) {
+    throw new Error(`Task ${id} has ${toDelete.size - 1} descendant(s). Pass --force to delete the subtree.`);
+  }
+
+  const refs = data.tasks
+    .filter((t) => !toDelete.has(t.id) && Array.isArray(t.dependsOn) && t.dependsOn.some((d) => toDelete.has(d)))
+    .map((t) => t.id);
+  if (refs.length > 0 && !opts.force) {
+    throw new Error(
+      `Task ${id} is referenced in dependsOn by: ${refs.join(", ")}. Pass --force to delete and clean references.`
+    );
+  }
+
+  data.tasks = data.tasks.filter((t) => !toDelete.has(t.id));
+  for (const t of data.tasks) {
+    if (Array.isArray(t.dependsOn)) {
+      t.dependsOn = t.dependsOn.filter((d) => !toDelete.has(d));
+      if (t.dependsOn.length === 0) delete t.dependsOn;
+    }
+  }
+
+  if (target.parent !== null) {
+    const hasRemainingSiblings = data.tasks.some((t) => t.parent === target.parent);
+    if (!hasRemainingSiblings) {
+      const parentTask = data.tasks.find((t) => t.id === target.parent);
+      if (parentTask && parentTask.status === null) {
+        parentTask.status = "todo";
+      }
+    }
+  }
+
+  return { removedIds: Array.from(toDelete), tree: saveAndBuild(paths, data) };
 }
 
 function applySplitTask(paths, data, id, subTitles) {
@@ -666,20 +883,41 @@ function parseFlags(args) {
   return { positionals, flags };
 }
 
-function printTree(tree, filterStatus = null, filterPriority = null) {
+function printTree(tree, filters = {}) {
+  const filterStatus = filters.status || null;
+  const filterPriority = filters.priority || null;
+  const filterTag = filters.tag ? String(filters.tag).trim().replace(/^#+/, "").toLowerCase() : null;
+  const filterSearch = filters.search ? String(filters.search).trim().toLowerCase() : null;
+  const hasFilter = Boolean(filterStatus || filterPriority || filterTag || filterSearch);
+
+  function matchesSelf(node) {
+    if (filterStatus && node.computedStatus !== filterStatus) return false;
+    if (filterPriority && node.priority !== filterPriority) return false;
+    if (filterTag && !node.tags.some((t) => t.toLowerCase() === filterTag)) return false;
+    if (filterSearch) {
+      const hay = [node.id, node.title, node.note, node.doc, ...node.tags].join(" ").toLowerCase();
+      if (!hay.includes(filterSearch)) return false;
+    }
+    return true;
+  }
+
+  function hasMatchingSubtree(node) {
+    if (matchesSelf(node)) return true;
+    return node.children.some(hasMatchingSubtree);
+  }
+
   console.log(`${tree.roots.length} stages | Progress: ${tree.projectDone}/${tree.projectTotal}`);
   function walk(node, depth) {
+    if (hasFilter && !hasMatchingSubtree(node)) return;
     const indent = "  ".repeat(depth);
     const meta = STATUS_META[node.computedStatus] || STATUS_META.todo;
-    const matchesStatus = !filterStatus || node.computedStatus === filterStatus;
-    const matchesPriority = !filterPriority || node.priority === filterPriority;
-    if (matchesStatus && matchesPriority) {
-      const prio = node.priority ? ` [${node.priority}]` : "";
-      const deps = node.dependsOn.length > 0 ? ` (after: ${node.dependsOn.join(",")})` : "";
-      const progress = node.isParent ? ` (${node.doneCount}/${node.totalCount})` : "";
-      const noteText = node.note ? ` — ${node.note}` : "";
-      console.log(`${indent}${meta.icon} ${node.id}${prio} ${node.title}${deps}${progress}${noteText}`);
-    }
+    const prio = node.priority ? ` [${node.priority}]` : "";
+    const tagStr = node.tags.length > 0 ? ` [${node.tags.map((t) => `#${t}`).join(",")}]` : "";
+    const docStr = node.doc ? ` (doc: ${node.doc})` : "";
+    const deps = node.dependsOn.length > 0 ? ` (after: ${node.dependsOn.join(",")})` : "";
+    const progress = node.isParent ? ` (${node.doneCount}/${node.totalCount})` : "";
+    const noteText = node.note ? ` — ${node.note}` : "";
+    console.log(`${indent}${meta.icon} ${node.id}${prio} ${node.title}${tagStr}${docStr}${deps}${progress}${noteText}`);
     for (const child of node.children) walk(child, depth + 1);
   }
   for (const root of tree.roots) walk(root, 0);
@@ -693,6 +931,8 @@ function serializeTreeForApi(data, tree) {
       title: node.title,
       priority: node.priority,
       dependsOn: node.dependsOn,
+      tags: node.tags,
+      doc: node.doc,
       isReady: node.isReady,
       status: node.status,
       computedStatus: node.computedStatus,
@@ -709,6 +949,8 @@ function serializeTreeForApi(data, tree) {
     updatedAt: data.updatedAt,
     projectDone: tree.projectDone,
     projectTotal: tree.projectTotal,
+    allTags: tree.allTags,
+    counts: tree.counts,
     roots: tree.roots.map(mapNode)
   };
 }
@@ -746,481 +988,456 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
-const UI_HTML = `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>slim-pm · 轻量任务控制台</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --border: #334155;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #3b82f6;
-      --ok: #10b981;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    .wrap { max-width: 1020px; margin: 0 auto; padding: 20px 16px 48px; }
-    header {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      margin-bottom: 14px;
-    }
-    .top-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-    h1 { margin: 0; font-size: 18px; }
-    .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
-    .bar-wrap { margin-top: 10px; background: #0b1220; border-radius: 999px; height: 10px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--ok); transition: width .2s; }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-    .filters, .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-    button {
-      border: 1px solid var(--border);
-      background: var(--panel);
-      color: var(--text);
-      border-radius: 6px;
-      padding: 5px 10px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    button:hover { border-color: var(--accent); }
-    button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .stage {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      margin-bottom: 12px;
-      overflow: hidden;
-    }
-    .node-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      border-top: 1px solid rgba(51,65,85,.6);
-    }
-    .stage > .node-row:first-child { border-top: none; background: rgba(15,23,42,.35); }
-    .node-main { display: flex; flex-direction: column; gap: 2px; min-width: 240px; flex: 1; }
-    .node-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .id-tag {
-      font-family: ui-monospace, Consolas, monospace;
-      font-size: 12px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: #0b1220;
-      color: #93c5fd;
-    }
-    .prio-tag, .dep-tag {
-      font-family: ui-monospace, Consolas, monospace;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 1px 5px;
-      border-radius: 4px;
-    }
-    .prio-P0 { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid rgba(239,68,68,.5); }
-    .prio-P1 { background: rgba(245,158,11,.2); color: #fcd34d; border: 1px solid rgba(245,158,11,.5); }
-    .prio-P2 { background: rgba(148,163,184,.18); color: #cbd5e1; border: 1px solid rgba(148,163,184,.4); }
-    .dep-tag { background: rgba(59,130,246,.14); color: #93c5fd; border: 1px solid rgba(59,130,246,.35); font-weight: 400; }
-    .prio-select {
-      width: auto;
-      padding: 3px 6px;
-      font-size: 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: #0b1220;
-      color: var(--text);
-    }
-    .badge { font-size: 12px; color: var(--muted); }
-    .note { font-size: 12px; color: var(--muted); margin-left: 4px; }
-    .dropped { text-decoration: line-through; opacity: .65; }
-    .node-ctrl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-    .st-btn { padding: 3px 7px; font-size: 12px; opacity: .75; }
-    .st-btn.current { opacity: 1; font-weight: 600; border-color: #fff; }
-    .st-todo.current { background: #475569; }
-    .st-doing.current { background: #b45309; }
-    .st-done.current { background: #047857; }
-    .st-blocked.current { background: #b91c1c; }
-    .st-dropped.current { background: #334155; }
-    .toast {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      background: #0b1220;
-      border: 1px solid var(--accent);
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      display: none;
-    }
-    dialog {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      width: min(460px, 92vw);
-    }
-    dialog::backdrop { background: rgba(0,0,0,.6); }
-    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
-    input, textarea, select {
-      width: 100%;
-      padding: 7px 9px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: #0b1220;
-      color: var(--text);
-      font: inherit;
-    }
-    .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <header>
-      <div class="top-row">
-        <h1 id="projectTitle">slim-pm</h1>
-        <div id="summaryText" class="badge">Loading...</div>
-      </div>
-      <div class="bar-wrap"><div id="progressBar" class="bar-fill" style="width:0%"></div></div>
-      <div class="hint">
-        Changes save atomically to <code>tasks.json</code> and regenerate <code>roadmap.markmap.md</code>.
-      </div>
-    </header>
+function detectImageContentType(buf, fileName = "") {
+  if (buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return "image/png";
+  }
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (fileName.endsWith(".svg")) {
+    return "image/svg+xml; charset=utf-8";
+  }
+  return "application/octet-stream";
+}
 
-    <div class="toolbar">
-      <div class="filters" id="filters"></div>
-      <div class="actions">
-        <button id="addRootBtn" class="primary">+ Add Stage</button>
-        <button id="rebuildBtn">Rebuild Markmap</button>
-      </div>
-    </div>
+function loadUiHtml(defaultLang = "auto", csrfToken = "") {
+  const uiPath = path.join(RESOURCES_DIR, "ui.html");
+  if (!fs.existsSync(uiPath)) {
+    return `<!doctype html><html><body style="font-family:system-ui;padding:24px;"><h2>slim-pm</h2><p>Missing UI template: ${uiPath}</p></body></html>`;
+  }
+  const safeLang = defaultLang === "zh" || defaultLang === "en" ? defaultLang : "auto";
+  const safeToken = String(csrfToken || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  return fs
+    .readFileSync(uiPath, "utf8")
+    .replace(/data-default-lang="[^"]*"/, `data-default-lang="${safeLang}"`)
+    .replace(/data-csrf="[^"]*"/, `data-csrf="${safeToken}"`);
+}
 
-    <div id="list"></div>
-  </div>
-
-  <div id="toast" class="toast"></div>
-
-  <dialog id="modal">
-    <form method="dialog" id="modalForm">
-      <h3 id="modalTitle" style="margin:0 0 10px;font-size:16px;"></h3>
-      <div id="modalFields"></div>
-      <div class="dlg-actions">
-        <button type="button" id="modalCancel">Cancel</button>
-        <button type="submit" class="primary">Confirm</button>
-      </div>
-    </form>
-  </dialog>
-
-  <script>
-    const STATUS_LIST = [
-      { key: "todo", label: "⬜ Todo" },
-      { key: "doing", label: "🚧 Doing" },
-      { key: "done", label: "✅ Done" },
-      { key: "blocked", label: "⛔ Blocked" },
-      { key: "dropped", label: "🗑️ Drop" }
-    ];
-    const ICON_MAP = { todo: "⬜", doing: "🚧", done: "✅", blocked: "⛔", dropped: "🗑️" };
-    let state = null;
-    let currentFilter = "all";
-
-    function toast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.style.display = "block";
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => { el.style.display = "none"; }, 2200);
-    }
-
-    async function api(url, body) {
-      const res = await fetch(url, body ? {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      } : undefined);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Request failed");
-      return data;
-    }
-
-    function renderFilters() {
-      const el = document.getElementById("filters");
-      el.innerHTML = "";
-      const items = [
-        { key: "all", label: "All" },
-        { key: "ready", label: "⚡ Next Ready" },
-        ...STATUS_LIST
-      ];
-      for (const item of items) {
-        const btn = document.createElement("button");
-        btn.textContent = item.label;
-        if (currentFilter === item.key) btn.className = "active";
-        btn.onclick = () => { currentFilter = item.key; render(); };
-        el.appendChild(btn);
-      }
-    }
-
-    function matchesFilter(node) {
-      if (currentFilter === "all") return true;
-      if (currentFilter === "ready") {
-        if (!node.isParent) return Boolean(node.isReady);
-        return node.children.some(matchesFilter);
-      }
-      if (node.computedStatus === currentFilter) return true;
-      return node.children.some(matchesFilter);
-    }
-
-    function openDialog(title, fieldsHtml, onSubmit) {
-      const dlg = document.getElementById("modal");
-      document.getElementById("modalTitle").textContent = title;
-      document.getElementById("modalFields").innerHTML = fieldsHtml;
-      const form = document.getElementById("modalForm");
-      form.onsubmit = async (e) => {
-        e.preventDefault();
-        try {
-          await onSubmit(new FormData(form));
-          dlg.close();
-        } catch (err) {
-          alert(err.message);
+function parseDecisionsMarkdown(raw) {
+  const entries = [];
+  const blocks = String(raw || "").split(/^###\s+/m);
+  for (const block of blocks) {
+    const lines = block.trim().split(/\r?\n/);
+    if (lines.length === 0) continue;
+    const head = /^([^|\r\n]+?)\s*\|\s*([^|\r\n]+?)\s*\|\s*(.+)$/.exec(lines[0].trim());
+    if (!head) continue;
+    const id = head[1].trim();
+    const date = head[2].trim();
+    const title = head[3].trim();
+    if (!id || id.includes("XXX")) continue;
+    let decision = "";
+    let reason = "";
+    let approvedBy = "";
+    let linkedTasks = [];
+    for (const line of lines.slice(1)) {
+      const decM = /^-\s*\*\*Decision\*\*:\s*(.+)$/i.exec(line.trim());
+      if (decM) decision = decM[1].trim();
+      const reasonM = /^-\s*\*\*Reason\*\*:\s*(.+)$/i.exec(line.trim());
+      if (reasonM) reason = reasonM[1].trim();
+      const appM = /^-\s*\*\*(?:Approved By|Approver|Agent)\*\*:\s*(.+)$/i.exec(line.trim());
+      if (appM) approvedBy = appM[1].trim();
+      const linkM = /^-\s*\*\*Linked Task\*\*:\s*(.+)$/i.exec(line.trim());
+      if (linkM) {
+        const clean = linkM[1].replace(/`/g, "").trim();
+        if (clean && clean.toLowerCase() !== "none") {
+          linkedTasks = clean
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
         }
-      };
-      document.getElementById("modalCancel").onclick = () => dlg.close();
-      dlg.showModal();
-    }
-
-    function createNodeRow(node, depth) {
-      const row = document.createElement("div");
-      row.className = "node-row";
-      row.style.paddingLeft = (12 + depth * 20) + "px";
-
-      const main = document.createElement("div");
-      main.className = "node-main";
-
-      const titleLine = document.createElement("div");
-      titleLine.className = "node-title";
-
-      const idSpan = document.createElement("span");
-      idSpan.className = "id-tag";
-      idSpan.textContent = node.id;
-
-      const textSpan = document.createElement("span");
-      textSpan.textContent = (ICON_MAP[node.computedStatus] || "⬜") + " " + node.title;
-      if (node.computedStatus === "dropped") textSpan.className = "dropped";
-      if (node.isParent) textSpan.style.fontWeight = "600";
-
-      titleLine.appendChild(idSpan);
-      if (node.priority) {
-        const prioSpan = document.createElement("span");
-        prioSpan.className = "prio-tag prio-" + node.priority;
-        prioSpan.textContent = node.priority;
-        titleLine.appendChild(prioSpan);
-      }
-      titleLine.appendChild(textSpan);
-
-      if (Array.isArray(node.dependsOn) && node.dependsOn.length > 0) {
-        const depSpan = document.createElement("span");
-        depSpan.className = "dep-tag";
-        depSpan.textContent = "after: " + node.dependsOn.join(", ");
-        titleLine.appendChild(depSpan);
-      }
-
-      if (node.isParent) {
-        const prog = document.createElement("span");
-        prog.className = "badge";
-        prog.textContent = "(" + node.doneCount + "/" + node.totalCount + ")";
-        titleLine.appendChild(prog);
-      }
-      main.appendChild(titleLine);
-
-      if (node.note) {
-        const noteEl = document.createElement("div");
-        noteEl.className = "note";
-        noteEl.textContent = "Note: " + node.note;
-        main.appendChild(noteEl);
-      }
-
-      const ctrl = document.createElement("div");
-      ctrl.className = "node-ctrl";
-
-      if (!node.isParent) {
-        for (const st of STATUS_LIST) {
-          const b = document.createElement("button");
-          b.className = "st-btn st-" + st.key + (node.computedStatus === st.key ? " current" : "");
-          b.textContent = st.label;
-          b.onclick = async () => {
-            state = await api("/api/set", { id: node.id, status: st.key });
-            render();
-            toast("Updated " + node.id + " -> " + st.key);
-          };
-          ctrl.appendChild(b);
-        }
-
-        const prioSel = document.createElement("select");
-        prioSel.className = "prio-select";
-        for (const opt of [
-          { v: "none", l: "Priority" },
-          { v: "P0", l: "P0" },
-          { v: "P1", l: "P1" },
-          { v: "P2", l: "P2" }
-        ]) {
-          const o = document.createElement("option");
-          o.value = opt.v;
-          o.textContent = opt.l;
-          if ((node.priority || "none") === opt.v) o.selected = true;
-          prioSel.appendChild(o);
-        }
-        prioSel.onchange = async () => {
-          state = await api("/api/set", { id: node.id, status: node.computedStatus, priority: prioSel.value });
-          render();
-          toast("Updated priority for " + node.id);
-        };
-        ctrl.appendChild(prioSel);
-      }
-
-      const noteBtn = document.createElement("button");
-      noteBtn.textContent = "Note";
-      noteBtn.onclick = () => openDialog(
-        "Edit Note: " + node.id,
-        '<div class="field"><label>Note</label><input name="note" value="' + (node.note || "").replace(/"/g, "&quot;") + '" /></div>',
-        async (fd) => {
-          state = await api("/api/note", { id: node.id, note: fd.get("note") });
-          render();
-          toast("Saved note for " + node.id);
-        }
-      );
-      ctrl.appendChild(noteBtn);
-
-      const addBtn = document.createElement("button");
-      addBtn.textContent = "+Child";
-      addBtn.onclick = () => openDialog(
-        "Add Child under " + node.id,
-        '<div class="field"><label>Title</label><input name="title" required placeholder="Task title" /></div>' +
-        '<div class="field"><label>Priority (optional)</label><select name="priority"><option value="">None</option><option value="P0">P0 Blocker</option><option value="P1">P1 Must-do</option><option value="P2">P2 Polish</option></select></div>' +
-        '<div class="field"><label>Depends On (comma-separated IDs, optional)</label><input name="depends" placeholder="e.g. P1.1" /></div>' +
-        '<div class="field"><label>Note (optional)</label><input name="note" placeholder="Scope + verification" /></div>',
-        async (fd) => {
-          state = await api("/api/add", {
-            parent: node.id,
-            title: fd.get("title"),
-            priority: fd.get("priority"),
-            depends: fd.get("depends"),
-            note: fd.get("note")
-          });
-          render();
-          toast("Added child task");
-        }
-      );
-      ctrl.appendChild(addBtn);
-
-      if (!node.isParent) {
-        const splitBtn = document.createElement("button");
-        splitBtn.textContent = "Split";
-        splitBtn.onclick = () => openDialog(
-          "Split " + node.id,
-          '<div class="field"><label>Sub-task titles (one per line, min 2)</label><textarea name="lines" rows="4" required placeholder="Step 1&#10;Step 2"></textarea></div>',
-          async (fd) => {
-            const titles = String(fd.get("lines") || "").split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
-            state = await api("/api/split", { id: node.id, titles });
-            render();
-            toast("Split " + node.id);
-          }
-        );
-        ctrl.appendChild(splitBtn);
-      }
-
-      row.appendChild(main);
-      row.appendChild(ctrl);
-      return row;
-    }
-
-    function appendSubtree(container, node, depth) {
-      if (!matchesFilter(node)) return;
-      container.appendChild(createNodeRow(node, depth));
-      for (const child of node.children) appendSubtree(container, child, depth + 1);
-    }
-
-    function render() {
-      if (!state) return;
-      renderFilters();
-      document.getElementById("projectTitle").textContent = state.project;
-      const pct = state.projectTotal > 0 ? Math.round((state.projectDone / state.projectTotal) * 100) : 0;
-      document.getElementById("summaryText").textContent =
-        "Progress " + state.projectDone + "/" + state.projectTotal + " (" + pct + "%) · " + state.updatedAt;
-      document.getElementById("progressBar").style.width = pct + "%";
-
-      const list = document.getElementById("list");
-      list.innerHTML = "";
-      for (const root of state.roots) {
-        if (!matchesFilter(root)) continue;
-        const card = document.createElement("div");
-        card.className = "stage";
-        appendSubtree(card, root, 0);
-        list.appendChild(card);
       }
     }
+    entries.push({ id, date, title, decision, reason, linkedTasks, approvedBy });
+  }
+  return entries.reverse();
+}
 
-    document.getElementById("addRootBtn").onclick = () => openDialog(
-      "Add Top-Level Stage",
-      '<div class="field"><label>Stage Title</label><input name="title" required placeholder="e.g. P3 Release" /></div>' +
-      '<div class="field"><label>Priority (optional)</label><select name="priority"><option value="">None</option><option value="P0">P0 Blocker</option><option value="P1">P1 Must-do</option><option value="P2">P2 Polish</option></select></div>' +
-      '<div class="field"><label>Note (optional)</label><input name="note" /></div>',
-      async (fd) => {
-        state = await api("/api/add", { parent: "root", title: fd.get("title"), priority: fd.get("priority"), note: fd.get("note") });
-        render();
-        toast("Added stage");
+function detectDefaultActor(rootDir) {
+  try {
+    const gitConfigPath = path.join(rootDir, ".git", "config");
+    if (!fs.existsSync(gitConfigPath)) return "";
+    const cfg = fs.readFileSync(gitConfigPath, "utf8");
+    const ghMatch = /url\s*=\s*[^\r\n]*github\.com[:/]([^/\s]+)\//i.exec(cfg);
+    if (ghMatch && ghMatch[1]) return `@${ghMatch[1].trim()}`;
+    const userSec = /\[user\]([\s\S]*?)(?:\n\[|$)/i.exec(cfg);
+    if (userSec) {
+      const nameMatch = /name\s*=\s*([^\r\n]+)/i.exec(userSec[1]);
+      if (nameMatch && nameMatch[1].trim()) return `@${nameMatch[1].trim().replace(/\s+/g, "-")}`;
+    }
+  } catch {
+    // Ignore git config read errors.
+  }
+  return "";
+}
+
+function countFileLines(filePath) {
+  const raw = fs.readFileSync(filePath, "utf8");
+  if (!raw) return 0;
+  return raw.replace(/\r?\n$/, "").split(/\r?\n/).length;
+}
+
+function listProjectDocs(paths) {
+  const toRel = (p) => path.relative(paths.rootDir, p).replace(/\\/g, "/");
+  const files = [];
+  for (const [name, fullPath, group, lineCap] of [
+    ["overview.md", paths.overviewPath, "core", 80],
+    ["decisions.md", paths.decisionsPath, "core", null],
+    ["roadmap.markmap.md", paths.markmapPath, "core", null]
+  ]) {
+    if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+      files.push({ name, path: toRel(fullPath), group, lineCount: countFileLines(fullPath), lineCap });
+    }
+  }
+  if (fs.existsSync(paths.notesDir) && fs.statSync(paths.notesDir).isDirectory()) {
+    const noteNames = fs.readdirSync(paths.notesDir).filter((n) => n.endsWith(".md")).sort();
+    for (const n of noteNames) {
+      const fullPath = path.join(paths.notesDir, n);
+      if (fs.statSync(fullPath).isFile()) {
+        files.push({ name: `notes/${n}`, path: toRel(fullPath), group: "notes", lineCount: countFileLines(fullPath), lineCap: 50 });
       }
-    );
+    }
+  }
+  const decisions = fs.existsSync(paths.decisionsPath)
+    ? parseDecisionsMarkdown(fs.readFileSync(paths.decisionsPath, "utf8"))
+    : [];
+  return {
+    projectDirRel: toRel(paths.projectDir) || "docs/project",
+    tasksFileRel: toRel(paths.tasksPath) || "docs/project/tasks.json",
+    defaultActor: detectDefaultActor(paths.rootDir),
+    files,
+    decisions
+  };
+}
 
-    document.getElementById("rebuildBtn").onclick = async () => {
-      state = await api("/api/build", {});
-      render();
-      toast("Rebuilt roadmap.markmap.md");
-    };
+function normalizeInstallRequest(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("Invalid install request.");
+  }
+  if (!Array.isArray(body.targets) || body.targets.length === 0) {
+    throw new Error("Select at least one install target.");
+  }
+  if (body.global !== undefined && typeof body.global !== "boolean") {
+    throw new Error("Install scope must be project or global.");
+  }
+  if (body.force !== undefined && typeof body.force !== "boolean") {
+    throw new Error("Force must be a boolean.");
+  }
+  const targets = [];
+  for (const raw of body.targets) {
+    const target = String(raw || "").trim().toLowerCase();
+    if (!VALID_INSTALL_TARGETS.includes(target)) {
+      throw new Error(`Invalid install target "${target}". Allowed: ${VALID_INSTALL_TARGETS.join(", ")}`);
+    }
+    if (!targets.includes(target)) targets.push(target);
+  }
+  if (body.global === true && targets.includes("cursor")) {
+    throw new Error('Cursor install is project-scoped; remove "cursor" or choose project scope.');
+  }
+  return {
+    target: targets.join(","),
+    global: body.global === true,
+    force: body.force === true
+  };
+}
 
-    (async () => {
-      try {
-        state = await api("/api/tasks");
-        render();
-      } catch (err) {
-        document.getElementById("summaryText").textContent = "Load failed: " + (err && err.message ? err.message : String(err));
+function normalizeDecisionText(raw, field) {
+  if (typeof raw !== "string") throw new Error(`Decision ${field} is required.`);
+  const clean = raw.replace(/[\r\n\t]+/g, " ").replace(/\s{2,}/g, " ").trim();
+  if (!clean) throw new Error(`Decision ${field} is required.`);
+  return clean;
+}
+
+function appendDecision(paths, data, body, options = {}) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("Invalid decision request.");
+  }
+  if (!fs.existsSync(paths.decisionsPath) || !fs.statSync(paths.decisionsPath).isFile()) {
+    throw new Error("docs/project/decisions.md is missing or is not a file.");
+  }
+  const projectReal = fs.realpathSync(paths.projectDir);
+  const decisionsReal = fs.realpathSync(paths.decisionsPath);
+  const relative = path.relative(projectReal, decisionsReal);
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+    throw new Error("Decision file must stay inside the project docs directory.");
+  }
+
+  const title = normalizeDecisionText(body.title, "title");
+  const decision = normalizeDecisionText(body.decision, "text");
+  const reason = normalizeDecisionText(body.reason, "reason");
+  const cleanOpt = (v) => (typeof v === "string" ? v.replace(/[\r\n\t]+/g, " ").replace(/\s{2,}/g, " ").trim() : "");
+  const owner = cleanOpt(body.owner);
+  const agent = cleanOpt(body.approvedBy || body.agent);
+  const approvedBy = owner && agent && !agent.toLowerCase().startsWith(owner.toLowerCase())
+    ? `${owner} · ${agent}`
+    : (agent || owner);
+  const tree = buildTree(data);
+  const linkedTasksRaw = body.linkedTasks === undefined ? [] : body.linkedTasks;
+  if (!Array.isArray(linkedTasksRaw)) throw new Error("Linked tasks must be an array.");
+  const linkedTasks = Array.from(new Set(linkedTasksRaw.map((id) => String(id || "").trim()).filter(Boolean)));
+  const unknownTask = linkedTasks.find((id) => !tree.nodesById.has(id));
+  if (unknownTask) throw new Error(`Linked task not found: ${unknownTask}`);
+
+  const existing = fs.readFileSync(decisionsReal, "utf8");
+  const idPattern = /^###\s+DEC-(\d+)\s*\|/gm;
+  let maxId = 0;
+  for (const match of existing.matchAll(idPattern)) {
+    maxId = Math.max(maxId, Number(match[1]) || 0);
+  }
+  const id = `DEC-${String(maxId + 1).padStart(3, "0")}`;
+  const date = todayDate();
+  const linkedText = linkedTasks.length > 0 ? linkedTasks.map((taskId) => `\u0060${taskId}\u0060`).join(", ") : "none";
+  const markdownLines = [
+    `### ${id} | ${date} | ${title}`,
+    `- **Decision**: ${decision}`,
+    `- **Reason**: ${reason}`,
+    `- **Linked Task**: ${linkedText}`
+  ];
+  if (approvedBy) markdownLines.push(`- **Approved By**: ${approvedBy}`);
+  const markdown = markdownLines.join("\n");
+  const result = {
+    entry: { id, date, title, decision, reason, linkedTasks, approvedBy },
+    markdown
+  };
+  if (options.expectedMarkdown !== undefined && options.expectedMarkdown !== markdown) {
+    const err = new Error("Decision log changed since preview; preview the entry again.");
+    err.statusCode = 409;
+    throw err;
+  }
+  if (!options.preview) {
+    const separator = existing.length === 0 ? "" : existing.endsWith("\n\n") ? "" : existing.endsWith("\n") ? "\n" : "\n\n";
+    fs.appendFileSync(decisionsReal, `${separator}${markdown}\n`, "utf8");
+  }
+  return result;
+}
+
+const SAFE_DOC_EXTENSIONS = new Set([".md", ".markdown", ".txt"]);
+
+function readSafeProjectDoc(paths, requestedFile) {
+  const cleanReq = String(requestedFile || "").trim();
+  if (!cleanReq || cleanReq.includes("\0")) {
+    throw new Error("Missing or invalid file parameter.");
+  }
+  const realRoot = fs.realpathSync(paths.rootDir);
+  const candidates = [path.resolve(paths.projectDir, cleanReq), path.resolve(paths.rootDir, cleanReq)];
+  let resolved = null;
+  for (const cand of candidates) {
+    const rel = path.relative(paths.rootDir, cand);
+    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+      continue;
+    }
+    if (/(^|[\\/])(\.git|\.env)/i.test(rel)) {
+      throw new Error(`Access denied for restricted path: ${cleanReq}`);
+    }
+    if (fs.existsSync(cand) && fs.statSync(cand).isFile()) {
+      const realTarget = fs.realpathSync(cand);
+      const realRel = path.relative(realRoot, realTarget);
+      if (!realRel || realRel.startsWith("..") || path.isAbsolute(realRel)) {
+        throw new Error("Access denied: path must stay inside workspace root.");
       }
-    })();
-  </script>
-</body>
-</html>`;
+      if (/(^|[\\/])(\.git|\.env)/i.test(realRel)) {
+        throw new Error(`Access denied for restricted path: ${cleanReq}`);
+      }
+      const ext = path.extname(realTarget).toLowerCase();
+      if (!SAFE_DOC_EXTENSIONS.has(ext)) {
+        throw new Error(`Access denied: unsupported document file type (${ext || "none"}).`);
+      }
+      resolved = realTarget;
+      break;
+    }
+  }
+  if (!resolved) {
+    // Check if any candidate escaped rootDir specifically to give a clear security error.
+    for (const cand of candidates) {
+      const rel = path.relative(paths.rootDir, cand);
+      if (rel.startsWith("..") || path.isAbsolute(rel)) {
+        throw new Error("Access denied: path must stay inside workspace root.");
+      }
+    }
+    throw new Error(`Document not found: ${cleanReq}`);
+  }
+  const stat = fs.statSync(resolved);
+  if (stat.size > 256 * 1024) {
+    throw new Error("Document too large to preview (> 256KB).");
+  }
+  return {
+    path: path.relative(realRoot, resolved).replace(/\\/g, "/"),
+    content: fs.readFileSync(resolved, "utf8"),
+    size: stat.size
+  };
+}
 
-function startUiServer(paths, port = 4173) {
+function assertSafePostRequest(req, expectedToken, expectedPort) {
+  const contentType = String(req.headers["content-type"] || "").trim().toLowerCase();
+  if (!contentType.startsWith("application/json")) {
+    const err = new Error("Forbidden: Content-Type must be application/json.");
+    err.statusCode = 403;
+    throw err;
+  }
+  const reqHost = String(req.headers.host || "").trim().toLowerCase();
+  const allowedHosts = new Set([`127.0.0.1:${expectedPort}`, `localhost:${expectedPort}`]);
+  if (!allowedHosts.has(reqHost)) {
+    const err = new Error("Forbidden: invalid Host header.");
+    err.statusCode = 403;
+    throw err;
+  }
+  if (req.headers.origin !== undefined) {
+    let originUrl;
+    try {
+      originUrl = new URL(String(req.headers.origin));
+    } catch {
+      const err = new Error("Forbidden: cross-origin request rejected.");
+      err.statusCode = 403;
+      throw err;
+    }
+    const isLocalHost = originUrl.hostname === "127.0.0.1" || originUrl.hostname === "localhost";
+    const isHttp = originUrl.protocol === "http:" || originUrl.protocol === "https:";
+    if (!isHttp || !isLocalHost || originUrl.host.toLowerCase() !== reqHost) {
+      const err = new Error("Forbidden: cross-origin request rejected.");
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+  if (req.headers["sec-fetch-site"] !== undefined) {
+    const fetchSite = String(req.headers["sec-fetch-site"]).trim().toLowerCase();
+    if (fetchSite !== "same-origin" && fetchSite !== "none") {
+      const err = new Error("Forbidden: cross-site request rejected.");
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+  const supplied = String(req.headers["x-slim-pm-token"] || "");
+  const expectedBuf = Buffer.from(String(expectedToken || ""), "utf8");
+  const suppliedBuf = Buffer.from(supplied, "utf8");
+  if (
+    expectedBuf.length === 0 ||
+    suppliedBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(suppliedBuf, expectedBuf)
+  ) {
+    const err = new Error("Forbidden: invalid or missing CSRF token.");
+    err.statusCode = 403;
+    throw err;
+  }
+}
+
+function startUiServer(paths, port = 4173, allowFallback = false, defaultLang = "auto") {
+  const requestedPort = port;
+  let currentPort = port;
+  const maxFallbackPort = Math.min(65535, port + 20);
+  const csrfToken = crypto.randomBytes(24).toString("hex");
+  const installPreviews = new Map();
+  const decisionPreviews = new Map();
+  const removeExpiredPreviews = (previews) => {
+    const now = Date.now();
+    for (const [id, preview] of previews) {
+      if (preview.expiresAt <= now) previews.delete(id);
+    }
+  };
   const server = http.createServer(async (req, res) => {
-    const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
+    const addr = server.address();
+    const actualPort = typeof addr === "object" && addr && addr.port ? addr.port : currentPort;
+    const reqUrl = new URL(req.url || "/", `http://127.0.0.1:${actualPort}`);
     try {
       if (req.method === "GET" && reqUrl.pathname === "/") {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-        res.end(UI_HTML);
+        res.end(loadUiHtml(defaultLang, csrfToken));
+        return;
+      }
+      if (req.method === "GET" && reqUrl.pathname === "/assets/logo") {
+        for (const name of ["logo.png", "logo.svg"]) {
+          const logoPath = path.join(RESOURCES_DIR, name);
+          if (fs.existsSync(logoPath) && fs.statSync(logoPath).isFile()) {
+            const buf = fs.readFileSync(logoPath);
+            res.writeHead(200, {
+              "Content-Type": detectImageContentType(buf, name),
+              "Cache-Control": "public, max-age=3600"
+            });
+            res.end(buf);
+            return;
+          }
+        }
+        sendJson(res, 404, { error: "Logo not found" });
+        return;
+      }
+      if (req.method === "GET" && reqUrl.pathname === "/api/docs") {
+        sendJson(res, 200, listProjectDocs(paths));
+        return;
+      }
+      if (req.method === "GET" && reqUrl.pathname === "/api/doc") {
+        const fileParam = reqUrl.searchParams.get("file");
+        sendJson(res, 200, readSafeProjectDoc(paths, fileParam));
         return;
       }
       if (req.method === "GET" && reqUrl.pathname === "/api/tasks") {
         const data = loadData(paths);
         sendJson(res, 200, serializeTreeForApi(data, buildTree(data)));
+        return;
+      }
+      if (req.method === "GET" && reqUrl.pathname === "/api/next") {
+        const data = loadData(paths);
+        sendJson(res, 200, serializeNextPayload(buildTree(data)));
+        return;
+      }
+      if (req.method === "POST" && reqUrl.pathname.startsWith("/api/")) {
+        assertSafePostRequest(req, csrfToken, actualPort);
+      }
+      if (req.method === "POST" && reqUrl.pathname === "/api/install/preview") {
+        const body = await readJsonBody(req);
+        const install = normalizeInstallRequest(body);
+        const summary = await installSkill(paths, { ...install, "dry-run": true });
+        removeExpiredPreviews(installPreviews);
+        const previewId = crypto.randomBytes(18).toString("hex");
+        installPreviews.set(previewId, { request: install, expiresAt: Date.now() + 5 * 60 * 1000 });
+        sendJson(res, 200, { previewId, ...summary });
+        return;
+      }
+      if (req.method === "POST" && reqUrl.pathname === "/api/install/apply") {
+        const body = await readJsonBody(req);
+        const install = normalizeInstallRequest(body);
+        removeExpiredPreviews(installPreviews);
+        const previewId = String(body.previewId || "");
+        const preview = installPreviews.get(previewId);
+        if (!preview || JSON.stringify(preview.request) !== JSON.stringify(install)) {
+          const err = new Error("Install preview is missing, expired, or no longer matches these options.");
+          err.statusCode = 409;
+          throw err;
+        }
+        installPreviews.delete(previewId);
+        const summary = await installSkill(paths, { ...install, "dry-run": false });
+        sendJson(res, 200, summary);
+        return;
+      }
+      if (req.method === "POST" && reqUrl.pathname === "/api/decision/preview") {
+        const body = await readJsonBody(req);
+        const data = loadData(paths);
+        const preview = appendDecision(paths, data, body, { preview: true });
+        removeExpiredPreviews(decisionPreviews);
+        const previewId = crypto.randomBytes(18).toString("hex");
+        decisionPreviews.set(previewId, { body, markdown: preview.markdown, expiresAt: Date.now() + 5 * 60 * 1000 });
+        sendJson(res, 200, { previewId, ...preview });
+        return;
+      }
+      if (req.method === "POST" && reqUrl.pathname === "/api/decision") {
+        const body = await readJsonBody(req);
+        removeExpiredPreviews(decisionPreviews);
+        const previewId = String(body.previewId || "");
+        const preview = decisionPreviews.get(previewId);
+        if (!preview) {
+          const err = new Error("Decision preview is missing or expired; preview the entry again.");
+          err.statusCode = 409;
+          throw err;
+        }
+        const data = loadData(paths);
+        const saved = appendDecision(paths, data, preview.body, { expectedMarkdown: preview.markdown });
+        decisionPreviews.delete(previewId);
+        sendJson(res, 200, saved);
         return;
       }
       if (req.method === "POST" && reqUrl.pathname === "/api/build") {
@@ -1249,9 +1466,34 @@ function startUiServer(paths, port = 4173) {
           status: body.status,
           priority: body.priority,
           depends: body.depends,
+          tags: body.tags,
+          doc: body.doc,
           note: body.note,
           fold: Boolean(body.fold)
         });
+        sendJson(res, 200, serializeTreeForApi(data, tree));
+        return;
+      }
+      if (req.method === "POST" && reqUrl.pathname === "/api/edit") {
+        const body = await readJsonBody(req);
+        const data = loadData(paths);
+        const tree = applyEditTask(paths, data, body.id, {
+          title: body.title,
+          status: body.status,
+          priority: body.priority,
+          depends: body.depends,
+          tags: body.tags,
+          doc: body.doc,
+          note: body.note,
+          fold: body.fold
+        });
+        sendJson(res, 200, serializeTreeForApi(data, tree));
+        return;
+      }
+      if (req.method === "POST" && reqUrl.pathname === "/api/remove") {
+        const body = await readJsonBody(req);
+        const data = loadData(paths);
+        const { tree } = applyRemoveTask(paths, data, body.id, { force: Boolean(body.force) });
         sendJson(res, 200, serializeTreeForApi(data, tree));
         return;
       }
@@ -1264,16 +1506,35 @@ function startUiServer(paths, port = 4173) {
       }
       sendJson(res, 404, { error: "Not found" });
     } catch (err) {
-      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+      const status = err && Number.isInteger(err.statusCode) ? err.statusCode : 400;
+      sendJson(res, status, { error: err instanceof Error ? err.message : String(err) });
     }
   });
 
-  server.listen(port, "127.0.0.1", () => {
+  server.on("error", (err) => {
+    if (err && err.code === "EADDRINUSE") {
+      if (allowFallback && currentPort > 0 && currentPort < maxFallbackPort) {
+        currentPort += 1;
+        server.listen(currentPort, "127.0.0.1");
+        return;
+      }
+      const hint = currentPort < 65535 ? ` Try --port ${currentPort + 1}.` : "";
+      fail(`Port ${currentPort} is already in use.${hint}`);
+    }
+    fail(err instanceof Error ? err.message : String(err));
+  });
+
+  server.on("listening", () => {
     const addr = server.address();
-    const actualPort = typeof addr === "object" && addr ? addr.port : port;
+    const actualPort = typeof addr === "object" && addr ? addr.port : currentPort;
+    if (allowFallback && actualPort !== requestedPort) {
+      console.log(`[slim-pm] Port ${requestedPort} is in use; using http://127.0.0.1:${actualPort} instead.`);
+    }
     console.log(`[slim-pm] Local console running at http://127.0.0.1:${actualPort}`);
     console.log("[slim-pm] Press Ctrl+C to stop.");
   });
+
+  server.listen(currentPort, "127.0.0.1");
 }
 
 function printHelp() {
@@ -1289,17 +1550,21 @@ Commands:
       Initialize docs/project/ (overview.md, decisions.md, tasks.json, roadmap.markmap.md).
   next [--json]
       Show unblocked doing/todo leaf tasks sorted by doing -> P0 > P1 > P2.
-  list [todo|doing|done|blocked|dropped] [--priority P0|P1|P2]
-      Print the full task tree.
-  add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--note "..."] [--fold]
+  list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag <tag>] [--search <kw>]
+      Print the task tree (supports combinable filters).
+  add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--tags a,b] [--doc "..."] [--note "..."] [--fold]
       Add a child task with auto-incremented ID.
-  set <id> <todo|doing|done|blocked|dropped> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."]
+  edit <id> [--title "..."] [--status ...] [--priority P0|P1|P2|none] [--depends a,b|none] [--tags a,b|none] [--doc "...|none"] [--note "..."] [--fold|--unfold]
+      Edit task fields (works on both parent and leaf tasks).
+  remove <id> [--force]
+      Remove a task (requires --force if it has children or dependents).
+  set <id> <todo|doing|review|done|blocked|dropped> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."]
       Update a leaf task and rebuild roadmap.markmap.md.
   split <id> "<title1>" "<title2>" [title3...]
       Convert a leaf task into numbered subtasks.
   build
       Validate tasks.json and regenerate roadmap.markmap.md.
-  ui [--port 4173]
+  ui [--port 4173] [--lang auto|zh|en]
       Launch the zero-dependency local web console.
 
 Global Options:
@@ -1441,7 +1706,7 @@ async function installSkill(paths, flags) {
       if (name.startsWith(".") || name.endsWith(".tmp")) continue;
       const fullPath = path.join(RESOURCES_DIR, name);
       if (fs.statSync(fullPath).isFile()) {
-        resourceEntries.push({ name, fullPath, content: fs.readFileSync(fullPath, "utf8") });
+        resourceEntries.push({ name, fullPath, content: fs.readFileSync(fullPath) });
       }
     }
   }
@@ -1586,7 +1851,12 @@ async function main() {
       if (filterStatus && !VALID_STATUSES.includes(filterStatus)) {
         fail(`Invalid filter status: ${filterStatus}`);
       }
-      printTree(tree, filterStatus, normalizePriority(flags.priority));
+      printTree(tree, {
+        status: filterStatus,
+        priority: normalizePriority(flags.priority),
+        tag: flags.tag,
+        search: flags.search
+      });
       return;
     }
 
@@ -1595,28 +1865,16 @@ async function main() {
       const tree = buildTree(data);
       const ready = getReadyLeaves(tree);
       if (flags.json) {
-        const format = (n) => ({
-          id: n.id,
-          title: n.title,
-          status: n.computedStatus,
-          priority: n.priority,
-          dependsOn: n.dependsOn,
-          note: n.note
-        });
-        console.log(JSON.stringify({
-          progress: `${tree.projectDone}/${tree.projectTotal}`,
-          readyCount: ready.length,
-          next: ready[0] ? format(ready[0]) : null,
-          ready: ready.map(format)
-        }));
+        console.log(JSON.stringify(serializeNextPayload(tree)));
         return;
       }
       console.log(`Progress: ${tree.projectDone}/${tree.projectTotal} | Ready tasks: ${ready.length}`);
       ready.forEach((n, idx) => {
         const meta = STATUS_META[n.computedStatus] || STATUS_META.todo;
         const prio = n.priority ? ` [${n.priority}]` : "";
+        const tagStr = n.tags.length > 0 ? ` [${n.tags.map((t) => `#${t}`).join(",")}]` : "";
         const prefix = idx === 0 ? "-> " : "   ";
-        console.log(`${prefix}${meta.icon} ${n.id}${prio} ${n.title}${n.note ? ` — ${n.note}` : ""}`);
+        console.log(`${prefix}${meta.icon} ${n.id}${prio} ${n.title}${tagStr}${n.note ? ` — ${n.note}` : ""}`);
       });
       return;
     }
@@ -1635,11 +1893,58 @@ async function main() {
     if (cmd === "add") {
       const [parentArg, title] = positionals;
       if (!parentArg || !title) {
-        fail('Usage: pm.mjs add <parentId|root> <title> [--id <id>] [--status <status>] [--priority P0|P1|P2] [--depends a,b] [--note "..."] [--fold]');
+        fail('Usage: pm.mjs add <parentId|root> <title> [--id <id>] [--status <status>] [--priority P0|P1|P2] [--depends a,b] [--tags a,b] [--doc "..."] [--note "..."] [--fold]');
       }
       const data = loadData(paths);
       const { newTask, tree } = applyAddTask(paths, data, parentArg, title, flags);
       console.log(`[slim-pm] Added ${newTask.id} (${newTask.title}). Progress: ${tree.projectDone}/${tree.projectTotal}`);
+      return;
+    }
+
+    if (cmd === "edit") {
+      const [id] = positionals;
+      if (!id) {
+        fail('Usage: pm.mjs edit <id> [--title "..."] [--status ...] [--priority P0|P1|P2|none] [--depends a,b|none] [--tags a,b|none] [--doc "...|none"] [--note "..."] [--fold|--unfold]');
+      }
+      if (flags.fold && flags.unfold) {
+        fail("Cannot use --fold and --unfold together.");
+      }
+      const hasEditField =
+        flags.title !== undefined ||
+        flags.status !== undefined ||
+        flags.priority !== undefined ||
+        flags.depends !== undefined ||
+        flags.tags !== undefined ||
+        flags.doc !== undefined ||
+        flags.note !== undefined ||
+        Boolean(flags.fold) ||
+        Boolean(flags.unfold);
+      if (!hasEditField) {
+        fail('Usage: pm.mjs edit <id> requires at least one option (--title, --status, --priority, --depends, --tags, --doc, --note, --fold, --unfold).');
+      }
+      const data = loadData(paths);
+      const tree = applyEditTask(paths, data, id, {
+        title: flags.title,
+        status: flags.status,
+        priority: flags.priority,
+        depends: flags.depends,
+        tags: flags.tags,
+        doc: flags.doc,
+        note: flags.note,
+        fold: flags.fold ? true : (flags.unfold ? false : undefined)
+      });
+      console.log(`[slim-pm] Edited ${id}. Progress: ${tree.projectDone}/${tree.projectTotal}`);
+      return;
+    }
+
+    if (cmd === "remove") {
+      const [id] = positionals;
+      if (!id) {
+        fail("Usage: pm.mjs remove <id> [--force]");
+      }
+      const data = loadData(paths);
+      const { removedIds, tree } = applyRemoveTask(paths, data, id, { force: Boolean(flags.force) });
+      console.log(`[slim-pm] Removed ${removedIds.join(", ")}. Progress: ${tree.projectDone}/${tree.projectTotal}`);
       return;
     }
 
@@ -1655,13 +1960,16 @@ async function main() {
     }
 
     if (cmd === "ui") {
-      const port = flags.port !== undefined ? Number(flags.port) : 4173;
+      const hasExplicitPort = flags.port !== undefined;
+      const port = hasExplicitPort ? Number(flags.port) : 4173;
       if (!Number.isInteger(port) || port < 0 || port > 65535) fail(`Invalid port: ${flags.port}`);
-      startUiServer(paths, port);
+      const lang = flags.lang !== undefined ? String(flags.lang).trim().toLowerCase() : "auto";
+      if (!["auto", "zh", "en"].includes(lang)) fail(`Invalid lang "${flags.lang}". Allowed: auto, zh, en`);
+      startUiServer(paths, port, !hasExplicitPort, lang);
       return;
     }
 
-    fail(`Unknown command "${cmd}". Available: install, init, next, build, list, set, add, split, ui`);
+    fail(`Unknown command "${cmd}". Available: install, init, next, build, list, set, add, edit, remove, split, ui`);
   } catch (err) {
     fail(err instanceof Error ? err.message : String(err));
   }

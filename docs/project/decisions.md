@@ -33,3 +33,29 @@
 - **Decision**: Keep `SKILL.md` as single source of truth (built-in `.agents`/`.claude`/`.cursor` targets only; delegate other agents to `npx skills add`) and distribute via zero-dep npm (`slim-pm` or scoped `@<owner>/slim-pm`) with `npx github:<owner>/slim-pm` as zero-registry fallback.
 - **Reason**: Avoids per-AI adapter bloat while delivering a ~24KB cross-platform package usable with or without npm registry publication.
 - **Linked Task**: `P4.3`, `P4.4`
+
+### DEC-005 | 2026-11-30 | Web UI 表单选择器化、优先级体系与图形化命令中心
+- **Decision**: 新增阶段/子任务改用宽面板与可视化选择器（前置依赖、标签、关联文档均改为点选，减少手动输入）；优先级维持 `P0/P1/P2` + 无优先级共 4 档并配语义文案；在 Web UI 新增图形化命令管理页（Command Center）覆盖 `install`/`next`/`build`/新增决策等操作。
+- **Reason**: 降低人工输入错误率与认知负担，避免过多优先级档位引发决策疲劳，同时把 CLI 能力无痛图形化。
+- **Linked Task**: `P6.3`, `P6.4`
+
+### DEC-006 | 2026-11-30 | 公开文档第一人称用户视角与推广就绪标准
+- **Decision**: 对外 `README.md` / `README.zh-CN.md` 改写为作者第一人称痛点叙事，补齐高清 UI 截图、徽章、GitHub Topics、npm keywords 与 `CHANGELOG.md`；清理原型 HTML 与内部施工痕迹，npm 发布走 Trusted Publishing（OIDC）。
+- **Reason**: 让外部开发者在 10 秒内理解产品价值并建立信任，提升 GitHub、npm 与 Agent Skills 生态的自然转化率。
+- **Linked Task**: `P7.1`, `P7.2`, `P7.3`
+
+### DEC-007 | 2026-11-30 | 顶栏命令中心、导航联动与日常交互闭环规范
+- **Decision**: 图形化命令中心置于顶栏全局入口；左上角菜单按钮支持桌面/移动端收起侧栏；切换视图时自动收起无脏数据抽屉（有脏数据则内联提示）；从任务跳转 DEC/文档时提供返回来源视图按钮；「已同步」升级为可点击只读刷新与切页自动同步；任务行圆圈一键完成、胶囊切 5 状态，并补齐 Ctrl+S/禁换行/自动聚焦/新增自动展开高亮与缺失文档友好空态。
+- **Reason**: 消除假装饰与跨视图错位，打通「浏览→详情→关联决策→返回」与「AI CLI 改盘→网页自动刷新」的完整人机交互闭环。
+- **Linked Task**: `P6.2`, `P6.4`, `P6.5`
+
+### DEC-008 | 2026-12-01 | 待审查状态与人工批量审查交接
+- **Decision**: 增加非终态 `review`；其任务计入未完成进度、不进入 `next` 且不解锁依赖；Focus 支持多选并复制任务信息与文档引用供外部 AI 审查，结论由人逐项应用。
+- **Reason**: 建立可重复的人工审查交接，同时保持本地运行、不接模型 API 且不扩展任务历史数据结构。
+- **Linked Task**: `P6.6`
+
+### DEC-009 | 2026-12-02 | 不承载需求拆解；通用导入协议、体检、并发防覆盖与冷热归档
+- **Decision**: `slim-pm` 不承载复杂需求拆解；第三方对接统一通过 `import`（Markdown 复选框清单 / 极简 JSON 数组，不做产品专用适配器）；新增 `doctor` 体检、乐观并发防覆盖（`updatedAt` 校验 + 可选 `assignee`）及冷热双文件归档（`tasks.json` 存活跃阶段供 AI 精简读取，`archive.json` 存归档阶段供 UI 完整展示与追溯）。
+- **Reason**: 守住零依赖与省 Token 边界，防止多 AI 并发覆盖，同时兼容任意外部规划工具且保证历史任务在 UI 不断链。
+- **Linked Task**: `P8.1`, `P8.2`, `P8.3`, `P8.4`
+- **Approved By**: @zevsol · Antigravity

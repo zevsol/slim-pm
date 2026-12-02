@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="slimBg" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+    <linearGradient id="slimGlass" x1="6" y1="6" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="32" height="32" rx="9" fill="url(#slimBg)"/>
+  <rect x="2.5" y="2.5" width="31" height="31" rx="8.5" stroke="url(#slimGlass)"/>
+  <path d="M10.5 12.5h15M10.5 18h10.5M10.5 23.5h6.5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="24.5" cy="23.5" r="3" fill="#6df5e1"/>
+</svg>

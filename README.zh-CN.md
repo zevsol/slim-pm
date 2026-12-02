@@ -60,11 +60,17 @@ npx slim-pm init [--project "My App"] [--force]
 # 获取未阻塞的下一批任务（AI 专用紧凑 JSON）
 npx slim-pm next --json
 
-# 打印完整任务树（支持按状态/优先级过滤）
-npx slim-pm list [todo|doing|done|blocked|dropped] [--priority P0|P1|P2]
+# 打印完整任务树（支持按状态 / 优先级 / 标签 / 关键词组合过滤）
+npx slim-pm list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag ui] [--search auth]
 
 # 添加子任务（自动顺延编号：P1 -> P1.1, P1.2...）
-npx slim-pm add P1 "实现认证流程" --priority P0 --depends P1.1 --note "JWT + 冒烟测试"
+npx slim-pm add P1 "实现认证流程" --priority P0 --depends P1.1 --tags auth,api --doc "docs/auth.md" --note "JWT + 冒烟测试"
+
+# 编辑任意任务（标题、标签、关联文档、优先级、备注、折叠）
+npx slim-pm edit P1.1 --tags auth,core --doc "DEC-002" --note "更新范围说明"
+
+# 删除任务（含子任务或被依赖时需加 --force）
+npx slim-pm remove P1.3 [--force]
 
 # 更新叶子任务状态 / 优先级 / 依赖并重编译脑图
 npx slim-pm set P1.1 done --note "本地验证通过"
