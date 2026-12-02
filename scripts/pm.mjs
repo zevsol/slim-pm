@@ -16,7 +16,7 @@ const FALLBACK_VERSION = "0.1.0";
 const VALID_STATUSES = ["todo", "doing", "review", "done", "blocked", "dropped"];
 const VALID_PRIORITIES = ["P0", "P1", "P2"];
 const VALID_INSTALL_TARGETS = ["agents", "claude", "cursor"];
-const BOOLEAN_FLAGS = new Set(["fold", "unfold", "force", "json", "dry-run", "global", "help", "version"]);
+const BOOLEAN_FLAGS = new Set(["fold", "unfold", "force", "json", "strict", "dry-run", "global", "help", "version"]);
 const PRIO_RANK = { P0: 0, P1: 1, P2: 2 };
 const STATUS_META = {
   todo: { icon: "⬜", label: "Todo" },
@@ -1144,6 +1144,208 @@ function countFileLines(filePath) {
   return raw.replace(/\r?\n$/, "").split(/\r?\n/).length;
 }
 
+function pathIsInside(parent, target) {
+  const relative = path.relative(parent, target);
+  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function doctorCheck(id, status, message, details = undefined) {
+  return details === undefined ? { id, status, message } : { id, status, message, ...details };
+}
+
+function inspectDocLineCaps(paths) {
+  const overLimit = [];
+  const missing = [];
+  let realProjectDir;
+  try {
+    realProjectDir = fs.realpathSync(paths.projectDir);
+  } catch {
+    realProjectDir = path.resolve(paths.projectDir);
+  }
+  const inspect = (filePath, displayPath, cap) => {
+    try {
+      if (!fs.existsSync(filePath)) {
+        missing.push({ path: displayPath, message: "file is missing" });
+        return;
+      }
+      if (!fs.statSync(filePath).isFile()) {
+        missing.push({ path: displayPath, message: "not a file" });
+        return;
+      }
+      const realFile = fs.realpathSync(filePath);
+      if (!pathIsInside(realProjectDir, realFile)) {
+        missing.push({ path: displayPath, message: "resolves outside the project directory" });
+        return;
+      }
+      const lineCount = countFileLines(realFile);
+      if (lineCount > cap) overLimit.push({ path: displayPath, lineCount, cap });
+    } catch (err) {
+      missing.push({ path: displayPath, message: `cannot inspect: ${err.message}` });
+    }
+  };
+
+  inspect(paths.overviewPath, path.relative(paths.rootDir, paths.overviewPath).replace(/\\/g, "/"), 80);
+  try {
+    if (fs.existsSync(paths.notesDir)) {
+      if (!fs.statSync(paths.notesDir).isDirectory()) {
+        missing.push({ path: path.relative(paths.rootDir, paths.notesDir).replace(/\\/g, "/"), message: "not a directory" });
+      } else if (!pathIsInside(realProjectDir, fs.realpathSync(paths.notesDir))) {
+        missing.push({ path: path.relative(paths.rootDir, paths.notesDir).replace(/\\/g, "/"), message: "resolves outside the project directory" });
+      } else {
+        for (const name of fs.readdirSync(paths.notesDir).filter((entry) => entry.endsWith(".md")).sort()) {
+          inspect(path.join(paths.notesDir, name), path.relative(paths.rootDir, path.join(paths.notesDir, name)).replace(/\\/g, "/"), 50);
+        }
+      }
+    }
+  } catch (err) {
+    missing.push({ path: path.relative(paths.rootDir, paths.notesDir).replace(/\\/g, "/"), message: `cannot inspect: ${err.message}` });
+  }
+
+  const details = {};
+  if (overLimit.length > 0) details.overLimit = overLimit;
+  if (missing.length > 0) details.missing = missing;
+  if (overLimit.length > 0 || missing.length > 0) {
+    const messages = [
+      ...overLimit.map((file) => `${file.path} has ${file.lineCount} lines (cap ${file.cap})`),
+      ...missing.map((file) => `${file.path} ${file.message}`)
+    ];
+    const fixes = [];
+    if (overLimit.length > 0) fixes.push("trim files to their documented line caps");
+    if (missing.length > 0) fixes.push("restore missing docs and keep links inside the project directory");
+    return doctorCheck("doc-line-caps", "warning", `${messages.join("; ")}. Fix by ${fixes.join(" and ")}.`, details);
+  }
+  return doctorCheck("doc-line-caps", "pass", "overview.md and notes/*.md are within their line limits.");
+}
+
+function inspectDocLinks(paths, data) {
+  let realRoot;
+  try {
+    realRoot = fs.realpathSync(paths.rootDir);
+  } catch (err) {
+    return doctorCheck("doc-links", "warning", `Cannot resolve workspace root: ${err.message}`);
+  }
+
+  let decisionIds = new Set();
+  try {
+    if (fs.existsSync(paths.decisionsPath) && fs.statSync(paths.decisionsPath).isFile()) {
+      const decisionsRaw = fs.readFileSync(paths.decisionsPath, "utf8");
+      decisionIds = new Set(Array.from(decisionsRaw.matchAll(/^###\s+(DEC-\d+)\s*\|/gim), (match) => match[1].toUpperCase()));
+    }
+  } catch (err) {
+    return doctorCheck("doc-links", "warning", `Cannot inspect decisions.md: ${err.message}`);
+  }
+
+  const broken = [];
+  for (const task of data.tasks) {
+    if (typeof task.doc !== "string" || !task.doc.trim()) continue;
+    const doc = task.doc.trim();
+    if (/^DEC-/i.test(doc)) {
+      if (!/^DEC-\d+$/i.test(doc) || !decisionIds.has(doc.toUpperCase())) {
+        broken.push({ task: task.id, doc, reason: "decision ID is missing from decisions.md" });
+      }
+      continue;
+    }
+
+    try {
+      if (path.isAbsolute(doc)) {
+        broken.push({ task: task.id, doc, reason: "path must be relative to the workspace root" });
+        continue;
+      }
+      const target = path.resolve(paths.rootDir, doc);
+      if (!pathIsInside(paths.rootDir, target)) {
+        broken.push({ task: task.id, doc, reason: "path escapes the workspace root" });
+        continue;
+      }
+      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+        broken.push({ task: task.id, doc, reason: "file does not exist" });
+        continue;
+      }
+      const realTarget = fs.realpathSync(target);
+      if (!pathIsInside(realRoot, realTarget)) {
+        broken.push({ task: task.id, doc, reason: "resolved file escapes the workspace root" });
+      }
+    } catch (err) {
+      broken.push({ task: task.id, doc, reason: err.message });
+    }
+  }
+
+  if (broken.length > 0) {
+    const detail = broken.map((item) => `${item.task}: ${item.doc} (${item.reason})`).join("; ");
+    return doctorCheck("doc-links", "warning", `Broken task doc links: ${detail}. Fix each doc value to a decision ID or existing workspace file.`, { broken });
+  }
+  return doctorCheck("doc-links", "pass", "All task doc links resolve inside the workspace.");
+}
+
+function inspectDecisionFormat(paths) {
+  try {
+    const decisionsPath = path.relative(paths.rootDir, paths.decisionsPath).replace(/\\/g, "/");
+    if (!fs.existsSync(paths.decisionsPath) || !fs.statSync(paths.decisionsPath).isFile()) {
+      return doctorCheck("decisions-format", "warning", `Missing ${decisionsPath}; restore decisions.md to keep decision links verifiable.`);
+    }
+    const raw = fs.readFileSync(paths.decisionsPath, "utf8");
+    const seen = new Set();
+    const duplicates = new Set();
+    for (const match of raw.matchAll(/^###\s+(DEC-\d+)\s*\|/gim)) {
+      const id = match[1].toUpperCase();
+      if (seen.has(id)) duplicates.add(id);
+      seen.add(id);
+    }
+    if (duplicates.size > 0) {
+      const ids = [...duplicates].sort();
+      return doctorCheck("decisions-format", "warning", `Duplicate decision IDs: ${ids.join(", ")}. Give each decision a unique DEC number.`, { duplicates: ids });
+    }
+    return doctorCheck("decisions-format", "pass", "decisions.md exists and decision IDs are unique.");
+  } catch (err) {
+    return doctorCheck("decisions-format", "warning", `Cannot inspect decisions.md: ${err.message}`);
+  }
+}
+
+function inspectMarkmapSync(paths, data) {
+  try {
+    const markmapPath = path.relative(paths.rootDir, paths.markmapPath).replace(/\\/g, "/");
+    if (!fs.existsSync(paths.markmapPath) || !fs.statSync(paths.markmapPath).isFile()) {
+      return doctorCheck("markmap-sync", "warning", `Missing ${markmapPath}; run "pm.mjs build" to regenerate it.`);
+    }
+    const current = fs.readFileSync(paths.markmapPath, "utf8");
+    if (current.replace(/\r\n/g, "\n") !== renderMarkmap(data)) {
+      return doctorCheck("markmap-sync", "warning", `${markmapPath} is stale; run "pm.mjs build" to regenerate it.`);
+    }
+    return doctorCheck("markmap-sync", "pass", "roadmap.markmap.md matches tasks.json.");
+  } catch (err) {
+    return doctorCheck("markmap-sync", "warning", `Cannot inspect roadmap.markmap.md: ${err.message}`);
+  }
+}
+
+function runDoctor(paths, strict) {
+  const checks = [];
+  let data = null;
+  try {
+    data = loadData(paths);
+    checks.push(doctorCheck("tasks-valid", "pass", "tasks.json exists and passes validation."));
+  } catch (err) {
+    checks.push(doctorCheck("tasks-valid", "error", err.message));
+  }
+
+  checks.push(inspectDocLineCaps(paths));
+  checks.push(data ? inspectDocLinks(paths, data) : doctorCheck("doc-links", "skipped", "Skipped because tasks.json is invalid."));
+  checks.push(inspectDecisionFormat(paths));
+  checks.push(data ? inspectMarkmapSync(paths, data) : doctorCheck("markmap-sync", "skipped", "Skipped because tasks.json is invalid."));
+
+  const errors = checks.filter((check) => check.status === "error");
+  const warnings = checks.filter((check) => check.status === "warning");
+  return { ok: errors.length === 0 && (!strict || warnings.length === 0), errors, warnings, checks };
+}
+
+function printDoctorReport(report) {
+  const icons = { pass: "✅", warning: "⚠️", error: "❌", skipped: "⚠️" };
+  for (const check of report.checks) {
+    console.log(`${icons[check.status]} ${check.id}: ${check.message}`);
+  }
+  const errorCount = report.errors.length;
+  const warningCount = report.warnings.length;
+  console.log(`[slim-pm] Doctor: ${report.checks.length} checks, ${errorCount} errors, ${warningCount} warnings.`);
+}
+
 function listProjectDocs(paths) {
   const toRel = (p) => path.relative(paths.rootDir, p).replace(/\\/g, "/");
   const files = [];
@@ -1619,6 +1821,8 @@ Commands:
       Install slim-pm skill/rules into AI agent directories.
   init [--project "<name>"] [--force]
       Initialize docs/project/ (overview.md, decisions.md, tasks.json, roadmap.markmap.md).
+  doctor [--json] [--strict] [--root <path>] [--dir <subpath>]
+      Run read-only task, doc link, line cap, decision, and Markmap checks.
   next [--json]
       Show unblocked doing/todo leaf tasks sorted by doing -> P0 > P1 > P2.
   list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag <tag>] [--assignee <name>] [--search <kw>]
@@ -1908,6 +2112,14 @@ async function main() {
       return;
     }
 
+    if (cmd === "doctor") {
+      const report = runDoctor(paths, Boolean(flags.strict));
+      if (flags.json) console.log(JSON.stringify(report));
+      else printDoctorReport(report);
+      if (!report.ok) process.exitCode = 1;
+      return;
+    }
+
     if (cmd === "build") {
       const data = loadData(paths);
       const tree = saveAndBuild(paths, data);
@@ -2048,7 +2260,7 @@ async function main() {
       return;
     }
 
-    fail(`Unknown command "${cmd}". Available: install, init, next, build, list, set, add, edit, remove, split, ui`);
+    fail(`Unknown command "${cmd}". Available: install, init, doctor, next, build, list, set, add, edit, remove, split, ui`);
   } catch (err) {
     fail(err instanceof Error ? err.message : String(err));
   }

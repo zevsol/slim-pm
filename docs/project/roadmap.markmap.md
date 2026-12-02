@@ -96,9 +96,9 @@ markmap:
 - 🔍 **P8.1** `[P1]` 多 AI 并发写盘防覆盖（乐观并发校验与可选认领人 assignee） `#core` `#cli` `#ui` <!-- markmap: fold -->
   - Doc: `docs/project/notes/p8-1.md`
   - Note: 并发校验与 assignee 完成，合入 PR #4 底座并修复审查反馈；build、语法检查、29/29 测试、npm pack 通过，待人工审查
-- ⬜ **P8.2** `[P1]` 新增 pm.mjs doctor 命令行 Doc Guard 全面体检 `#core` `#cli` <!-- markmap: fold -->
+- 🔍 **P8.2** `[P1]` 新增 pm.mjs doctor 命令行 Doc Guard 全面体检 `#core` `#cli` <!-- markmap: fold -->
   - Doc: `docs/project/notes/p8-2.md`
-  - Note: 只读检查 tasks/行数上限/doc断链/decisions/markmap，支持 --json/--strict；详见 p8-2.md
+  - Note: CRLF and external dir fixes verified; 35 tests, build, syntax and pack pass
 - ⬜ **P8.3** `[P1]` 新增 pm.mjs import 通用第三方导入（Markdown 清单 + JSON） `#core` `#cli` <!-- markmap: fold -->
   - Doc: `docs/project/notes/p8-3.md`
   - Note: 通用 md 复选框与 JSON 数组导入(支持 stdin/--dry-run/--doc)，不做专用适配；详见 p8-3.md
