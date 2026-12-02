@@ -75,6 +75,11 @@ test("assignee CRUD, filtering, legacy data, and unique updatedAt versions", () 
     assert.equal(runCliJson(["next", "--json", "--root", tmp]).next.assignee, "Codex");
     assert.match(runCli(["list", "--assignee", "Codex", "--root", tmp]), /P1\.1.*assignee: Codex/);
     assert.doesNotMatch(runCli(["list", "--assignee", "Other", "--root", tmp]), /P1\.1/);
+    const spaced = readTasks(tmp);
+    spaced.tasks.find((task) => task.id === "P1.1").assignee = " Codex ";
+    writeTasks(tmp, spaced);
+    assert.match(runCli(["list", "--assignee", "Codex", "--root", tmp]), /P1\.1.*assignee: Codex/);
+    assert.match(runCli(["list", "--search", "Codex", "--root", tmp]), /P1\.1.*assignee: Codex/);
 
     runCli(["edit", "P1.1", "--assignee", "Claude", "--root", tmp]);
     assert.equal(readTasks(tmp).tasks.find((task) => task.id === "P1.1").assignee, "Claude");
@@ -85,6 +90,7 @@ test("assignee CRUD, filtering, legacy data, and unique updatedAt versions", () 
     runCli(["split", "P1.3", "One", "Two", "--root", tmp]);
     assert.equal(Object.hasOwn(readTasks(tmp).tasks.find((task) => task.id === "P1.3"), "assignee"), false);
     assert.match(runCliExpectFail(["edit", "P1", "--assignee", "Codex", "--root", tmp]), /cannot have an assignee/);
+    assert.match(runCliExpectFail(["set", "--root", tmp]), /--assignee <name\|none>.*--expected-updated-at <iso>/);
     assert.ok(runCliJson(["next", "--json", "--root", tmp]).ready.every((task) => task.assignee === undefined));
   });
 });
@@ -815,6 +821,8 @@ test("task APIs return 409 and current version for stale writes without disk cha
       assert.match(htmlNow, /expectedUpdatedAt: state\.updatedAt/);
       assert.match(htmlNow, /writeConflict/);
       assert.match(htmlNow, /id="dAssignee"/);
+      assert.match(htmlNow, /id="dAssignee"[^>]*placeholder="@zevsol \/ Codex"/);
+      assert.match(htmlNow, /const hay = \[node\.id, node\.title, node\.note, node\.doc, node\.assignee/);
     });
   });
 });

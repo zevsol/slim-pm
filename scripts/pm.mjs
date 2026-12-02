@@ -405,6 +405,7 @@ function buildTree(data) {
       tags: normalizeTags(Array.isArray(t.tags) ? t.tags : []) || [],
       doc: typeof t.doc === "string" ? t.doc.trim() : "",
       note: typeof t.note === "string" ? t.note.trim() : "",
+      assignee: typeof t.assignee === "string" ? t.assignee.trim() : "",
       fold: Boolean(t.fold),
       children: [],
       isParent: false,
@@ -952,7 +953,7 @@ function printTree(tree, filters = {}) {
     if (filterTag && !node.tags.some((t) => t.toLowerCase() === filterTag)) return false;
     if (filterAssignee && (node.assignee || "").toLowerCase() !== filterAssignee) return false;
     if (filterSearch) {
-      const hay = [node.id, node.title, node.note, node.doc, ...node.tags].join(" ").toLowerCase();
+      const hay = [node.id, node.title, node.note, node.doc, node.assignee, ...node.tags].join(" ").toLowerCase();
       if (!hay.includes(filterSearch)) return false;
     }
     return true;
@@ -1953,7 +1954,7 @@ async function main() {
     if (cmd === "set") {
       const [id, status] = positionals;
       if (!id || !status) {
-        fail('Usage: pm.mjs set <id> <status> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."]');
+        fail('Usage: pm.mjs set <id> <status> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."] [--assignee <name|none>] [--expected-updated-at <iso>]');
       }
       const data = loadData(paths);
       checkExpectedVersion(data, flags["expected-updated-at"]);
@@ -1965,7 +1966,7 @@ async function main() {
     if (cmd === "add") {
       const [parentArg, title] = positionals;
       if (!parentArg || !title) {
-        fail('Usage: pm.mjs add <parentId|root> <title> [--id <id>] [--status <status>] [--priority P0|P1|P2] [--depends a,b] [--tags a,b] [--doc "..."] [--note "..."] [--fold]');
+        fail('Usage: pm.mjs add <parentId|root> <title> [--id <id>] [--status <status>] [--priority P0|P1|P2] [--depends a,b] [--tags a,b] [--doc "..."] [--note "..."] [--assignee <name|none>] [--expected-updated-at <iso>] [--fold]');
       }
       const data = loadData(paths);
       checkExpectedVersion(data, flags["expected-updated-at"]);
@@ -1977,7 +1978,7 @@ async function main() {
     if (cmd === "edit") {
       const [id] = positionals;
       if (!id) {
-        fail('Usage: pm.mjs edit <id> [--title "..."] [--status ...] [--priority P0|P1|P2|none] [--depends a,b|none] [--tags a,b|none] [--doc "...|none"] [--note "..."] [--fold|--unfold]');
+        fail('Usage: pm.mjs edit <id> [--title "..."] [--status ...] [--priority P0|P1|P2|none] [--depends a,b|none] [--tags a,b|none] [--doc "...|none"] [--note "..."] [--assignee <name|none>] [--expected-updated-at <iso>] [--fold|--unfold]');
       }
       if (flags.fold && flags.unfold) {
         fail("Cannot use --fold and --unfold together.");
@@ -1994,7 +1995,7 @@ async function main() {
         Boolean(flags.fold) ||
         Boolean(flags.unfold);
       if (!hasEditField) {
-        fail('Usage: pm.mjs edit <id> requires at least one option (--title, --status, --priority, --depends, --tags, --doc, --note, --fold, --unfold).');
+        fail('Usage: pm.mjs edit <id> requires at least one option (--title, --status, --priority, --depends, --tags, --doc, --note, --assignee, --fold, --unfold).');
       }
       const data = loadData(paths);
       checkExpectedVersion(data, flags["expected-updated-at"]);
@@ -2016,7 +2017,7 @@ async function main() {
     if (cmd === "remove") {
       const [id] = positionals;
       if (!id) {
-        fail("Usage: pm.mjs remove <id> [--force]");
+        fail("Usage: pm.mjs remove <id> [--force] [--expected-updated-at <iso>]");
       }
       const data = loadData(paths);
       checkExpectedVersion(data, flags["expected-updated-at"]);
@@ -2028,7 +2029,7 @@ async function main() {
     if (cmd === "split") {
       const [id, ...subTitles] = positionals;
       if (!id || subTitles.length < 2) {
-        fail("Usage: pm.mjs split <id> <title1> <title2> [title3...]");
+        fail("Usage: pm.mjs split <id> <title1> <title2> [title3...] [--expected-updated-at <iso>]");
       }
       const data = loadData(paths);
       checkExpectedVersion(data, flags["expected-updated-at"]);

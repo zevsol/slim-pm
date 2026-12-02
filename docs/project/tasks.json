@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-02T13:40:54.411+08:00",
+  "updatedAt": "2026-12-02T13:41:49.308+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -449,8 +449,8 @@
       "id": "P8.1",
       "parent": "P8",
       "title": "多 AI 并发写盘防覆盖（乐观并发校验与可选认领人 assignee）",
-      "status": "doing",
-      "note": "实现并发校验与 assignee；合入 PR #4 后修订并复验中",
+      "status": "review",
+      "note": "并发校验与 assignee 完成，合入 PR #4 底座并修复审查反馈；build、语法检查、29/29 测试、npm pack 通过，待人工审查",
       "priority": "P1",
       "tags": [
         "core",

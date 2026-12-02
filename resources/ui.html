@@ -892,7 +892,7 @@
         </div>
         <div class="field" id="dAssigneeField">
           <label id="lblAssignee" for="dAssignee"></label>
-          <input id="dAssignee" class="ctrl" type="text" />
+          <input id="dAssignee" class="ctrl" type="text" placeholder="@zevsol / Codex" />
         </div>
         <div class="field">
           <label id="lblDepends"></label>
@@ -1902,7 +1902,7 @@
       if (filterTag && !(node.tags || []).some((tg) => tg.toLowerCase() === filterTag.toLowerCase())) return false;
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
-        const hay = [node.id, node.title, node.note, node.doc, ...(node.tags || [])].join(" ").toLowerCase();
+        const hay = [node.id, node.title, node.note, node.doc, node.assignee, ...(node.tags || [])].join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -4119,7 +4119,7 @@
           if (pr !== "all" && node.priority !== pr) return false;
           if (tg && !(node.tags || []).some((x) => x.toLowerCase() === tg)) return false;
           if (q) {
-            const hay = [node.id, node.title, node.note, node.doc, ...(node.tags || [])].join(" ").toLowerCase();
+            const hay = [node.id, node.title, node.note, node.doc, node.assignee, ...(node.tags || [])].join(" ").toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
