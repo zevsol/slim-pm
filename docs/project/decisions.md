@@ -64,3 +64,8 @@
 - **Decision**: Adopt single-trunk `main` GitHub Flow (`CONTRIBUTING.md`, PR/Issue templates, `.gitattributes` LF lock), add `AGENTS.md` (+ `CLAUDE.md` pointer) enforcing task-first branching and architectural guardrails for all AI agents, and keep `docs/*.html` prototypes locally via `.gitignore` without committing them to the repo.
 - **Reason**: Keeps `main` releasable and prevents multi-agent conflicts or unguarded direct edits while preserving local design traceability.
 - **Linked Task**: `P4.6`, `P4.7`
+
+### DEC-011 | 2026-12-02 | AI default handoff to `review` status (human-gated `done`)
+- **Decision**: Standardize AI task handoff as `todo -> doing -> review -> done`: AI agents mark verified work `review` (never `done` unilaterally), while `done` is applied only after human review/PR approval or explicit user authorization. Sync this rule across `AGENTS.md`, `SKILL.md`, `overview.md`, and the Web UI `Next AI prompt` generator.
+- **Reason**: Prevents AI agents from self-closing tasks or prematurely unlocking dependent tasks before human verification, completing the `DEC-008` review loop.
+- **Linked Task**: `P4.8`
