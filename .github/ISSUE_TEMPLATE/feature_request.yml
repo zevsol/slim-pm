@@ -1,0 +1,38 @@
+name: Feature Request
+description: Propose a new feature or improvement aligned with slim-pm's zero-dependency philosophy
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What problem or friction does this solve for humans or AI agents?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the CLI, Web UI, or workflow behavior you would like to see.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: alignment
+    attributes:
+      label: Scope Alignment
+      description: Confirm how this fits slim-pm's core constraints (see docs/project/overview.md).
+      options:
+        - label: Preserves zero runtime dependencies (Node.js >= 18 stdlib only)
+          required: false
+        - label: Keeps AI token usage and doc footprint minimal
+          required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Any alternatives considered, mockups, or references.
+    validations:
+      required: false
