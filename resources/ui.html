@@ -1959,7 +1959,7 @@
           if (search) search.value = "";
         });
       }
-      if (hideDone) {
+      if (hideDone && currentView !== "focus") {
         addPill(t("hideDone"), "", () => { hideDone = false; });
       }
       const clear = document.createElement("button");
@@ -2031,10 +2031,11 @@
       hideBtn.innerHTML = '<span class="icon">' + icon("eyeOff") + '</span><span>' + t("hideDone") + "</span>";
       const fBtn = document.getElementById("filterTrigger");
       const showTaskFilters = currentView !== "docs" && currentView !== "decisions" && !(currentView === "stages" && stageSubMode === "markmap");
+      const showHideDone = showTaskFilters && currentView !== "focus";
       const searchWrap = document.querySelector(".search-wrap");
       if (searchWrap) searchWrap.style.display = showTaskFilters ? "" : "none";
       fBtn.style.display = showTaskFilters ? "" : "none";
-      hideBtn.style.display = showTaskFilters ? "" : "none";
+      hideBtn.style.display = showHideDone ? "" : "none";
       if (!showTaskFilters) document.getElementById("filterPopover").classList.remove("open");
       const hasAdvFilter = hasActiveFilters();
       fBtn.className = "btn" + (hasAdvFilter ? " active" : "");
@@ -4052,7 +4053,7 @@
         '<div class="modal-selector-grid">' +
           '<div class="field"><label for="newTaskPriority">' + t("lblPriority") + '</label><select class="ctrl" id="newTaskPriority" name="priority"><option value="">' + t("none") + '</option><option value="P0">' + t("prioP0") + '</option><option value="P1">' + t("prioP1") + '</option><option value="P2">' + t("prioP2") + '</option></select></div>' +
           linkedDocOptionsMarkup() +
-          '<div data-task-dependencies hidden></div>' +
+          '<div data-task-dependencies hidden style="grid-column:1 / -1;"></div>' +
           '<div style="grid-column:1 / -1;">' + modalTagPickerMarkup() + '</div>' +
         '</div>' +
         '<div class="field"><label for="newTaskNote">' + t("lblNotes") + '</label><input class="ctrl" id="newTaskNote" name="note" /></div>',

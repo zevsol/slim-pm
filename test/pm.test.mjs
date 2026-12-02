@@ -1239,6 +1239,9 @@ test("P9.1 toolbar actions and the new-task form are view-scoped and destination
   assert.ok(html.includes('addTaskBtn.style.display = currentView === "focus" || currentView === "by-tag" ? "" : "none";'));
   assert.ok(html.includes('addStageBtn.style.display = currentView === "stages" ? "" : "none";'));
   assert.ok(html.includes('addDecisionBtn.style.display = currentView === "decisions" ? "" : "none";'));
+  assert.ok(html.includes('hideBtn.style.display = showHideDone ? "" : "none";'));
+  assert.ok(html.includes('const showHideDone = showTaskFilters && currentView !== "focus";'));
+  assert.ok(html.includes('if (hideDone && currentView !== "focus") {'));
   assert.ok(html.includes('function openAddTaskModal()'));
   assert.match(html, /name="parent" required/);
   assert.ok(html.includes('option value="root"'));
@@ -1249,6 +1252,7 @@ test("P9.1 toolbar actions and the new-task form are view-scoped and destination
   assert.ok(html.includes('for="newTaskPriority"'));
   assert.ok(html.includes('for="modalLinkedDoc"'));
   assert.ok(html.includes('for="newTaskNote"'));
+  assert.ok(html.includes('<div data-task-dependencies hidden style="grid-column:1 / -1;"></div>'));
   assert.ok(html.includes('aria-labelledby="modalTagPickerLabel"'));
   assert.ok(html.includes('newTask: "New Task"'));
   assert.ok(html.includes('newTask: "新建任务"'));
@@ -1310,6 +1314,7 @@ test("P9.1 filter pills remove their own state and Clear All resets every filter
   const search = { value: "<img src=x>" };
   const popover = new ElementStub();
   const context = vm.createContext({
+    currentView: "stages",
     filterStatus: "doing",
     filterPriority: "P1",
     filterTag: "feature",
@@ -1330,6 +1335,12 @@ test("P9.1 filter pills remove their own state and Clear All resets every filter
   assert.deepEqual(bar.children.map((pill) => pill.textContent), [
     "Status: Doing ×", "Priority: P1 ×", "Tags: #feature ×", "Search: <img src=x> ×", "Hide done ×", "Clear Filters"
   ]);
+  context.currentView = "focus";
+  vm.runInContext("renderActiveFilterPills(true)", context);
+  assert.equal(bar.children.some((pill) => pill.textContent.startsWith("Hide done")), false);
+  assert.equal(context.hideDone, true, "Changing views should preserve the existing filter state");
+  context.currentView = "stages";
+  vm.runInContext("renderActiveFilterPills(true)", context);
 
   for (const pill of bar.children.slice(0, 5)) pill.onclick();
   assert.equal(context.filterStatus, "all");
