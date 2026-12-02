@@ -28,7 +28,7 @@
   2. **Token minimalism**: Flat `tasks.json`, compact `next --json`, hard doc caps (`overview.md <= 80`, contracts `<= 150`, `notes/*.md <= 50`).
   3. **Single source of truth**: Only leaf nodes in `tasks.json` hold status/priority/deps; `decisions.md` is append-only with no status; `roadmap.markmap.md` is auto-generated only.
   4. **Human-friendly, zero cognitive load**: 2-step quickstart in README; complex CLI flags stay in `SKILL.md` / collapsed reference.
-  5. **Real verification**: Never mark a task `done` without running checks and observing real output.
+  5. **Real verification & review gate**: Always run real checks and observe output before marking a task `review`; only mark `done` after human review or explicit user authorization.
 - **Explicitly Deferred (`P9` / Later)**:
   - External databases (SQLite/Dolt), Go/Rust binaries, build bundlers.
   - MCP Server, LLM API calls inside CLI, multi-agent roleplay workflows.

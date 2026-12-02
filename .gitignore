@@ -6,3 +6,6 @@ Thumbs.db
 
 # Local-only UI prototypes (kept on disk for traceability, never committed)
 docs/*.html
+
+# Local git worktrees (for parallel agent branches)
+.worktrees/
