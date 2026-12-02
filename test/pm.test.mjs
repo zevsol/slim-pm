@@ -1227,6 +1227,122 @@ test("P6.5 UI closes navigation loops, refreshes disk data, and completes common
   assert.ok(html.includes('syncing: "Syncing..."'));
 });
 
+test("P9.1 toolbar actions and the new-task form are view-scoped and destination-aware", () => {
+  const buffer = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"));
+  const html = buffer.toString("utf8");
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch, "Expected inline UI script");
+  assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "P9.1 inline script must parse cleanly");
+  assert.equal(buffer.includes(Buffer.from([13, 10])), false, "UI HTML must use LF line endings");
+  assert.match(html, /html\s*\{[^}]*scrollbar-gutter:\s*stable;/);
+  assert.ok(html.includes('id="addTaskBtn"'));
+  assert.ok(html.includes('addTaskBtn.style.display = currentView === "focus" || currentView === "by-tag" ? "" : "none";'));
+  assert.ok(html.includes('addStageBtn.style.display = currentView === "stages" ? "" : "none";'));
+  assert.ok(html.includes('addDecisionBtn.style.display = currentView === "decisions" ? "" : "none";'));
+  assert.ok(html.includes('function openAddTaskModal()'));
+  assert.match(html, /name="parent" required/);
+  assert.ok(html.includes('option value="root"'));
+  assert.ok(html.includes('currentView === "by-tag" && filterTag'));
+  assert.ok(html.includes('for="newTaskParent"'));
+  assert.ok(html.includes('id="newTaskParent"'));
+  assert.ok(html.includes('for="newTaskTitle"'));
+  assert.ok(html.includes('for="newTaskPriority"'));
+  assert.ok(html.includes('for="modalLinkedDoc"'));
+  assert.ok(html.includes('for="newTaskNote"'));
+  assert.ok(html.includes('aria-labelledby="modalTagPickerLabel"'));
+  assert.ok(html.includes('newTask: "New Task"'));
+  assert.ok(html.includes('newTask: "新建任务"'));
+});
+
+test("P9.1 sidebar tags preserve task views and leave Markmap mode", () => {
+  const html = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"), "utf8");
+  const targetView = 'const targetView = ["focus", "stages", "by-tag"].includes(currentView) ? currentView : "stages";';
+  const markmapExit = 'if (targetView === "stages" && stageSubMode === "markmap") stageSubMode = "all";';
+  assert.equal(html.split(targetView).length - 1, 2, "All Tags and individual tags should share the task-view target rule");
+  assert.equal(html.split(markmapExit).length - 1, 2, "Tag navigation should show the filtered stage list when leaving Markmap");
+  assert.equal(html.split('navigateToView(targetView, () => {').length - 1, 2);
+});
+
+test("P9.1 active filters render removable bilingual pills and Clear All", () => {
+  const buffer = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"));
+  const html = buffer.toString("utf8");
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch, "Expected inline UI script");
+  assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "P9.1 filter-pill script must parse cleanly");
+  assert.ok(html.includes('id="activeFilterPills"'));
+  assert.ok(html.includes("function renderActiveFilterPills(showTaskFilters)"));
+  assert.ok(html.includes('addPill(t("statusFilterLbl")'));
+  assert.ok(html.includes('addPill(t("prioFilterLbl")'));
+  assert.ok(html.includes('addPill(t("tags"), "#" + filterTag'));
+  assert.ok(html.includes('addPill(t("searchFilter"), searchQuery'));
+  assert.ok(html.includes('addPill(t("hideDone")'));
+  assert.ok(html.includes('pill.onclick = () => { clear(); renderAll(); };'));
+  assert.ok(html.includes('clear.onclick = clearActiveFilters;'));
+  assert.ok(html.includes('pill.textContent = label + (hasValue ? ": " + value : "") + " ×";'));
+  assert.ok(html.includes('bar.setAttribute("aria-label", t("activeFilters"));'));
+  assert.ok(html.includes('activeFilters: "Active filters"'));
+  assert.ok(html.includes('activeFilters: "当前筛选条件"'));
+  assert.ok(html.includes('clearBtn.onclick = clearActiveFilters;'));
+  assert.ok(html.includes('searchFilter: "Search"'));
+  assert.ok(html.includes('searchFilter: "搜索"'));
+  assert.ok(html.includes('removeFilter: "Remove filter"'));
+  assert.ok(html.includes('removeFilter: "移除筛选"'));
+});
+
+test("P9.1 filter pills remove their own state and Clear All resets every filter", () => {
+  const html = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"), "utf8");
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
+  assert.ok(script, "Expected inline UI script");
+  const start = script.indexOf("    function hasActiveFilters() {");
+  const end = script.indexOf("    function matchesSelf(node) {", start);
+  assert.ok(start >= 0 && end > start, "Expected active filter functions");
+  class ElementStub {
+    constructor() {
+      this.children = [];
+      this.attributes = {};
+      this.classList = { removed: [], remove: (name) => this.classList.removed.push(name) };
+    }
+    replaceChildren() { this.children = []; }
+    appendChild(child) { this.children.push(child); return child; }
+    setAttribute(name, value) { this.attributes[name] = value; }
+  }
+  const bar = new ElementStub();
+  const search = { value: "<img src=x>" };
+  const popover = new ElementStub();
+  const context = vm.createContext({
+    filterStatus: "doing",
+    filterPriority: "P1",
+    filterTag: "feature",
+    searchQuery: "<img src=x>",
+    hideDone: true,
+    document: {
+      getElementById: (id) => ({ activeFilterPills: bar, searchInput: search, filterPopover: popover })[id],
+      createElement: () => new ElementStub()
+    },
+    t: (key) => ({ statusFilterLbl: "Status", prioFilterLbl: "Priority", tags: "Tags", searchFilter: "Search", hideDone: "Hide done", clearFilters: "Clear Filters", removeFilter: "Remove filter", activeFilters: "Active filters", filterReady: "Ready" })[key] || key,
+    statusLabel: (status) => status[0].toUpperCase() + status.slice(1),
+    renderAll: () => { context.renderCount = (context.renderCount || 0) + 1; }
+  });
+  vm.runInContext(script.slice(start, end), context);
+  vm.runInContext("renderActiveFilterPills(true)", context);
+  assert.equal(bar.hidden, false);
+  assert.equal(bar.attributes["aria-label"], "Active filters");
+  assert.deepEqual(bar.children.map((pill) => pill.textContent), [
+    "Status: Doing ×", "Priority: P1 ×", "Tags: #feature ×", "Search: <img src=x> ×", "Hide done ×", "Clear Filters"
+  ]);
+
+  for (const pill of bar.children.slice(0, 5)) pill.onclick();
+  assert.equal(context.filterStatus, "all");
+  assert.equal(context.filterPriority, "all");
+  assert.equal(context.filterTag, "");
+  assert.equal(context.searchQuery, "");
+  assert.equal(context.hideDone, false);
+  assert.equal(search.value, "");
+  bar.children[5].onclick();
+  assert.deepEqual(popover.classList.removed, ["open"]);
+  assert.equal(context.renderCount, 6);
+});
+
 test("P6.6 UI exposes bilingual review status, Focus batch selection, and a review package", () => {
   const buffer = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"));
   const html = buffer.toString("utf8");
