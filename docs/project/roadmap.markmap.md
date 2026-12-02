@@ -91,11 +91,11 @@ markmap:
   - Doc: `DEC-006`
   - Note: 精简 publish.yml 适配 OIDC，首次发包后在 npmjs.com 绑定 zevsol/slim-pm 并验证 tag 自动发布
 
-## ⬜ P8 工程健壮性、通用第三方导入与冷热归档 `#core` `#cli` `#ui` (`0/4`)
+## 🔍 P8 工程健壮性、通用第三方导入与冷热归档 `#core` `#cli` `#ui` (`0/4`)
 - Doc: `DEC-009`
-- ⬜ **P8.1** `[P1]` 多 AI 并发写盘防覆盖（乐观并发校验与可选认领人 assignee） `#core` `#cli` `#ui` <!-- markmap: fold -->
+- 🔍 **P8.1** `[P1]` 多 AI 并发写盘防覆盖（乐观并发校验与可选认领人 assignee） `#core` `#cli` `#ui` <!-- markmap: fold -->
   - Doc: `docs/project/notes/p8-1.md`
-  - Note: CLI/API updatedAt 乐观并发校验(409)+可选 assignee；详见 p8-1.md
+  - Note: 并发校验与 assignee 完成，合入 PR #4 底座并修复审查反馈；build、语法检查、29/29 测试、npm pack 通过，待人工审查
 - ⬜ **P8.2** `[P1]` 新增 pm.mjs doctor 命令行 Doc Guard 全面体检 `#core` `#cli` <!-- markmap: fold -->
   - Doc: `docs/project/notes/p8-2.md`
   - Note: 只读检查 tasks/行数上限/doc断链/decisions/markmap，支持 --json/--strict；详见 p8-2.md

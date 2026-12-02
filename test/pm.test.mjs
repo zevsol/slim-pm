@@ -63,6 +63,61 @@ function writeTasks(rootDir, data) {
   fs.writeFileSync(path.join(rootDir, "docs", "project", "tasks.json"), JSON.stringify(data, null, 2) + "\n", "utf8");
 }
 
+test("assignee CRUD, filtering, legacy data, and unique updatedAt versions", () => {
+  withTempDir((tmp) => {
+    runCli(["init", "--root", tmp]);
+    const before = readTasks(tmp).updatedAt;
+    runCli(["set", "P1.1", "doing", "--assignee", "Codex", "--expected-updated-at", before, "--root", tmp]);
+    const first = readTasks(tmp);
+    assert.equal(first.tasks.find((task) => task.id === "P1.1").assignee, "Codex");
+    assert.notEqual(first.updatedAt, before);
+    assert.ok(Date.parse(first.updatedAt) > Date.parse(before));
+    assert.equal(runCliJson(["next", "--json", "--root", tmp]).next.assignee, "Codex");
+    assert.match(runCli(["list", "--assignee", "Codex", "--root", tmp]), /P1\.1.*assignee: Codex/);
+    assert.doesNotMatch(runCli(["list", "--assignee", "Other", "--root", tmp]), /P1\.1/);
+    const spaced = readTasks(tmp);
+    spaced.tasks.find((task) => task.id === "P1.1").assignee = " Codex ";
+    writeTasks(tmp, spaced);
+    assert.match(runCli(["list", "--assignee", "Codex", "--root", tmp]), /P1\.1.*assignee: Codex/);
+    assert.match(runCli(["list", "--search", "Codex", "--root", tmp]), /P1\.1.*assignee: Codex/);
+
+    runCli(["edit", "P1.1", "--assignee", "Claude", "--root", tmp]);
+    assert.equal(readTasks(tmp).tasks.find((task) => task.id === "P1.1").assignee, "Claude");
+    runCli(["edit", "P1.1", "--assignee", "none", "--root", tmp]);
+    assert.equal(Object.hasOwn(readTasks(tmp).tasks.find((task) => task.id === "P1.1"), "assignee"), false);
+    runCli(["add", "P1", "Owned", "--assignee", "@zevsol", "--root", tmp]);
+    assert.equal(readTasks(tmp).tasks.find((task) => task.id === "P1.3").assignee, "@zevsol");
+    runCli(["split", "P1.3", "One", "Two", "--root", tmp]);
+    assert.equal(Object.hasOwn(readTasks(tmp).tasks.find((task) => task.id === "P1.3"), "assignee"), false);
+    assert.match(runCliExpectFail(["edit", "P1", "--assignee", "Codex", "--root", tmp]), /cannot have an assignee/);
+    assert.match(runCliExpectFail(["set", "--root", tmp]), /--assignee <name\|none>.*--expected-updated-at <iso>/);
+    assert.ok(runCliJson(["next", "--json", "--root", tmp]).ready.every((task) => task.assignee === undefined));
+  });
+});
+
+test("CLI stale expected-updated-at rejects every task mutation without changing files", () => {
+  withTempDir((tmp) => {
+    runCli(["init", "--root", tmp]);
+    const stale = readTasks(tmp).updatedAt;
+    runCli(["set", "P1.1", "doing", "--root", tmp]);
+    const tasksPath = path.join(tmp, "docs", "project", "tasks.json");
+    const mapPath = path.join(tmp, "docs", "project", "roadmap.markmap.md");
+    const beforeTasks = fs.readFileSync(tasksPath, "utf8");
+    const beforeMap = fs.readFileSync(mapPath, "utf8");
+    for (const args of [
+      ["set", "P1.1", "done"],
+      ["add", "P1", "Stale"],
+      ["edit", "P1.1", "--title", "Stale"],
+      ["remove", "P1.1"],
+      ["split", "P1.1", "One", "Two"]
+    ]) {
+      assert.match(runCliExpectFail([...args, "--expected-updated-at", stale, "--root", tmp]), /Tasks changed on disk/);
+      assert.equal(fs.readFileSync(tasksPath, "utf8"), beforeTasks);
+      assert.equal(fs.readFileSync(mapPath, "utf8"), beforeMap);
+    }
+  });
+});
+
 test("init creates project skeleton, replaces placeholders, and respects --force", () => {
   withTempDir((tmp) => {
     const out = runCli(["init", "--root", tmp, "--project", "Demo App"]);
@@ -722,6 +777,55 @@ async function withUiServer(tmp, fn) {
     child.kill();
   }
 }
+
+test("task APIs return 409 and current version for stale writes without disk changes", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp]);
+    await withUiServer(tmp, async (baseUrl) => {
+      const html = await (await fetch(`${baseUrl}/`)).text();
+      const token = /data-csrf="([a-f0-9]+)"/i.exec(html)?.[1];
+      assert.ok(token);
+      const post = async (endpoint, body) => {
+        const res = await fetch(`${baseUrl}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Slim-PM-Token": token },
+          body: JSON.stringify(body)
+        });
+        return { status: res.status, body: await res.json() };
+      };
+      const oldVersion = readTasks(tmp).updatedAt;
+      const success = await post("/api/set", { id: "P1.1", status: "doing", assignee: "Codex", expectedUpdatedAt: oldVersion });
+      assert.equal(success.status, 200);
+      assert.equal(success.body.roots[0].children[0].assignee, "Codex");
+      const currentVersion = success.body.updatedAt;
+      assert.notEqual(currentVersion, oldVersion);
+      const tasksPath = path.join(tmp, "docs", "project", "tasks.json");
+      const mapPath = path.join(tmp, "docs", "project", "roadmap.markmap.md");
+      const beforeTasks = fs.readFileSync(tasksPath, "utf8");
+      const beforeMap = fs.readFileSync(mapPath, "utf8");
+      for (const [endpoint, body] of [
+        ["/api/set", { id: "P1.1", status: "done" }],
+        ["/api/note", { id: "P1.1", note: "stale" }],
+        ["/api/add", { parent: "P1", title: "stale" }],
+        ["/api/edit", { id: "P1.1", title: "stale" }],
+        ["/api/remove", { id: "P1.1" }],
+        ["/api/split", { id: "P1.1", titles: ["One", "Two"] }]
+      ]) {
+        const result = await post(endpoint, { ...body, expectedUpdatedAt: oldVersion });
+        assert.equal(result.status, 409, endpoint);
+        assert.equal(result.body.currentUpdatedAt, currentVersion);
+        assert.equal(fs.readFileSync(tasksPath, "utf8"), beforeTasks);
+        assert.equal(fs.readFileSync(mapPath, "utf8"), beforeMap);
+      }
+      const htmlNow = await (await fetch(`${baseUrl}/`)).text();
+      assert.match(htmlNow, /expectedUpdatedAt: state\.updatedAt/);
+      assert.match(htmlNow, /writeConflict/);
+      assert.match(htmlNow, /id="dAssignee"/);
+      assert.match(htmlNow, /id="dAssignee"[^>]*placeholder="@zevsol \/ Codex"/);
+      assert.match(htmlNow, /const hay = \[node\.id, node\.title, node\.note, node\.doc, node\.assignee/);
+    });
+  });
+});
 
 test("POST /api/* rejects CSRF attempts (wrong Content-Type, foreign Origin, cross-site Sec-Fetch-Site, missing/bad token) with 403", async () => {
   await withTempDirAsync(async (tmp) => {
