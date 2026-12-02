@@ -28,6 +28,7 @@ const STATUS_META = {
 };
 
 const MAX_JSON_BYTES = 64 * 1024;
+const EXPECTED_VERSION = Symbol("expectedVersion");
 
 function getPackageVersion() {
   try {
@@ -63,8 +64,9 @@ function writeFileAtomic(targetPath, content) {
   fs.renameSync(tmpPath, targetPath);
 }
 
-function nowLocalIso() {
-  const d = new Date();
+function nowLocalIso(after) {
+  const previous = Date.parse(after || "");
+  const d = new Date(Math.max(Date.now(), Number.isFinite(previous) ? previous + 1 : 0));
   const pad = (n) => String(n).padStart(2, "0");
   const tzOffsetMin = -d.getTimezoneOffset();
   const sign = tzOffsetMin >= 0 ? "+" : "-";
@@ -73,8 +75,27 @@ function nowLocalIso() {
   const mm = pad(absMin % 60);
   return (
     `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${hh}:${mm}`
+    `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, "0")}${sign}${hh}:${mm}`
   );
+}
+
+function normalizeAssignee(raw) {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== "string") throw new Error("Assignee must be a string.");
+  const value = raw.trim();
+  return !value || value.toLowerCase() === "none" ? "" : value;
+}
+
+function checkExpectedVersion(data, expected) {
+  if (expected === undefined) return;
+  if (typeof expected !== "string" || !expected.trim()) throw new Error("Expected updatedAt must be a non-empty string.");
+  if (data.updatedAt !== expected) {
+    const err = new Error("Tasks changed on disk; refresh before saving.");
+    err.statusCode = 409;
+    err.currentUpdatedAt = data.updatedAt;
+    throw err;
+  }
+  Object.defineProperty(data, EXPECTED_VERSION, { value: expected });
 }
 
 function todayDate() {
@@ -288,6 +309,9 @@ function validateData(data) {
     if (task.doc !== undefined && task.doc !== null && typeof task.doc !== "string") {
       throw new Error(`Task ${task.id} has invalid doc string.`);
     }
+    if (task.assignee !== undefined && (typeof task.assignee !== "string" || !task.assignee.trim())) {
+      throw new Error(`Task ${task.id} has invalid assignee.`);
+    }
     byId.set(task.id, task);
   }
 
@@ -301,6 +325,12 @@ function validateData(data) {
           throw new Error(`Task ${task.id} depends on missing task: ${depId}`);
         }
       }
+    }
+  }
+  const parentIds = new Set(data.tasks.filter((task) => task.parent !== null).map((task) => task.parent));
+  for (const task of data.tasks) {
+    if (parentIds.has(task.id) && task.assignee !== undefined) {
+      throw new Error(`Parent task ${task.id} cannot have an assignee.`);
     }
   }
 
@@ -496,6 +526,7 @@ function formatReadyTask(node) {
   };
   if (node.tags.length > 0) item.tags = node.tags;
   if (node.doc) item.doc = node.doc;
+  if (node.assignee) item.assignee = node.assignee;
   return item;
 }
 
@@ -600,7 +631,16 @@ function renderMarkmap(data) {
 }
 
 function saveAndBuild(paths, data) {
-  data.updatedAt = nowLocalIso();
+  if (data[EXPECTED_VERSION] !== undefined) {
+    const current = loadData(paths).updatedAt;
+    if (current !== data[EXPECTED_VERSION]) {
+      const err = new Error("Tasks changed on disk; refresh before saving.");
+      err.statusCode = 409;
+      err.currentUpdatedAt = current;
+      throw err;
+    }
+  }
+  data.updatedAt = nowLocalIso(data.updatedAt);
   validateData(data);
   const tree = buildTree(data);
   const tasksJson = JSON.stringify(data, null, 2) + "\n";
@@ -654,7 +694,7 @@ function insertAfterSubtree(tasks, parentId, newTask) {
   else tasks.splice(insertIdx + 1, 0, newTask);
 }
 
-function applySetStatus(paths, data, id, status, note, priority, dependsRaw) {
+function applySetStatus(paths, data, id, status, note, priority, dependsRaw, assigneeRaw) {
   const tree = buildTree(data);
   const node = tree.nodesById.get(id);
   if (!node) throw new Error(`Task not found: ${id}`);
@@ -675,6 +715,11 @@ function applySetStatus(paths, data, id, status, note, priority, dependsRaw) {
     if (deps.length === 0) delete target.dependsOn;
     else target.dependsOn = deps;
   }
+  if (assigneeRaw !== undefined) {
+    const assignee = normalizeAssignee(assigneeRaw);
+    if (assignee) target.assignee = assignee;
+    else delete target.assignee;
+  }
   return saveAndBuild(paths, data);
 }
 
@@ -694,6 +739,7 @@ function applyAddTask(paths, data, parentArg, title, opts = {}) {
     if (!parentTask) throw new Error(`Parent task not found: ${parentId}`);
     // Converting a leaf into a parent clears its manual status so it aggregates children.
     parentTask.status = null;
+    delete parentTask.assignee;
   }
 
   const newId = opts.id ? opts.id.trim() : nextChildId(data, parentId);
@@ -719,6 +765,8 @@ function applyAddTask(paths, data, parentArg, title, opts = {}) {
   if (deps && deps.length > 0) newTask.dependsOn = deps;
   if (tags && tags.length > 0) newTask.tags = tags;
   if (doc) newTask.doc = doc;
+  const assignee = normalizeAssignee(opts.assignee);
+  if (assignee) newTask.assignee = assignee;
   if (opts.fold) newTask.fold = true;
 
   insertAfterSubtree(data.tasks, parentId, newTask);
@@ -766,6 +814,12 @@ function applyEditTask(paths, data, id, opts = {}) {
     const doc = normalizeDoc(opts.doc);
     if (!doc) delete target.doc;
     else target.doc = doc;
+  }
+  if (opts.assignee !== undefined) {
+    if (node.isParent) throw new Error(`Parent task ${id} cannot have an assignee.`);
+    const assignee = normalizeAssignee(opts.assignee);
+    if (assignee) target.assignee = assignee;
+    else delete target.assignee;
   }
   if (opts.fold !== undefined) {
     if (opts.fold) target.fold = true;
@@ -830,6 +884,7 @@ function applySplitTask(paths, data, id, subTitles) {
   const parentTask = data.tasks.find((t) => t.id === id);
   if (!parentTask) throw new Error(`Task not found: ${id}`);
   parentTask.status = null;
+  delete parentTask.assignee;
 
   const created = [];
   for (const subTitle of cleanTitles) {
@@ -888,12 +943,14 @@ function printTree(tree, filters = {}) {
   const filterPriority = filters.priority || null;
   const filterTag = filters.tag ? String(filters.tag).trim().replace(/^#+/, "").toLowerCase() : null;
   const filterSearch = filters.search ? String(filters.search).trim().toLowerCase() : null;
-  const hasFilter = Boolean(filterStatus || filterPriority || filterTag || filterSearch);
+  const filterAssignee = filters.assignee ? String(filters.assignee).trim().toLowerCase() : null;
+  const hasFilter = Boolean(filterStatus || filterPriority || filterTag || filterSearch || filterAssignee);
 
   function matchesSelf(node) {
     if (filterStatus && node.computedStatus !== filterStatus) return false;
     if (filterPriority && node.priority !== filterPriority) return false;
     if (filterTag && !node.tags.some((t) => t.toLowerCase() === filterTag)) return false;
+    if (filterAssignee && (node.assignee || "").toLowerCase() !== filterAssignee) return false;
     if (filterSearch) {
       const hay = [node.id, node.title, node.note, node.doc, ...node.tags].join(" ").toLowerCase();
       if (!hay.includes(filterSearch)) return false;
@@ -914,10 +971,11 @@ function printTree(tree, filters = {}) {
     const prio = node.priority ? ` [${node.priority}]` : "";
     const tagStr = node.tags.length > 0 ? ` [${node.tags.map((t) => `#${t}`).join(",")}]` : "";
     const docStr = node.doc ? ` (doc: ${node.doc})` : "";
+    const assigneeStr = node.assignee ? ` (assignee: ${node.assignee})` : "";
     const deps = node.dependsOn.length > 0 ? ` (after: ${node.dependsOn.join(",")})` : "";
     const progress = node.isParent ? ` (${node.doneCount}/${node.totalCount})` : "";
     const noteText = node.note ? ` — ${node.note}` : "";
-    console.log(`${indent}${meta.icon} ${node.id}${prio} ${node.title}${tagStr}${docStr}${deps}${progress}${noteText}`);
+    console.log(`${indent}${meta.icon} ${node.id}${prio} ${node.title}${tagStr}${docStr}${assigneeStr}${deps}${progress}${noteText}`);
     for (const child of node.children) walk(child, depth + 1);
   }
   for (const root of tree.roots) walk(root, 0);
@@ -940,6 +998,7 @@ function serializeTreeForApi(data, tree) {
       doneCount: node.doneCount,
       totalCount: node.totalCount,
       note: node.note,
+      ...(node.assignee ? { assignee: node.assignee } : {}),
       fold: node.fold,
       children: node.children.map(mapNode)
     };
@@ -1448,19 +1507,22 @@ function startUiServer(paths, port = 4173, allowFallback = false, defaultLang = 
       if (req.method === "POST" && reqUrl.pathname === "/api/set") {
         const body = await readJsonBody(req);
         const data = loadData(paths);
-        const tree = applySetStatus(paths, data, body.id, body.status, body.note, body.priority, body.depends);
+        checkExpectedVersion(data, body.expectedUpdatedAt);
+        const tree = applySetStatus(paths, data, body.id, body.status, body.note, body.priority, body.depends, body.assignee);
         sendJson(res, 200, serializeTreeForApi(data, tree));
         return;
       }
       if (req.method === "POST" && reqUrl.pathname === "/api/note") {
         const body = await readJsonBody(req);
         const data = loadData(paths);
+        checkExpectedVersion(data, body.expectedUpdatedAt);
         sendJson(res, 200, serializeTreeForApi(data, applySetNote(paths, data, body.id, body.note)));
         return;
       }
       if (req.method === "POST" && reqUrl.pathname === "/api/add") {
         const body = await readJsonBody(req);
         const data = loadData(paths);
+        checkExpectedVersion(data, body.expectedUpdatedAt);
         const { tree } = applyAddTask(paths, data, body.parent, body.title, {
           id: body.id,
           status: body.status,
@@ -1469,6 +1531,7 @@ function startUiServer(paths, port = 4173, allowFallback = false, defaultLang = 
           tags: body.tags,
           doc: body.doc,
           note: body.note,
+          assignee: body.assignee,
           fold: Boolean(body.fold)
         });
         sendJson(res, 200, serializeTreeForApi(data, tree));
@@ -1477,6 +1540,7 @@ function startUiServer(paths, port = 4173, allowFallback = false, defaultLang = 
       if (req.method === "POST" && reqUrl.pathname === "/api/edit") {
         const body = await readJsonBody(req);
         const data = loadData(paths);
+        checkExpectedVersion(data, body.expectedUpdatedAt);
         const tree = applyEditTask(paths, data, body.id, {
           title: body.title,
           status: body.status,
@@ -1485,6 +1549,7 @@ function startUiServer(paths, port = 4173, allowFallback = false, defaultLang = 
           tags: body.tags,
           doc: body.doc,
           note: body.note,
+          assignee: body.assignee,
           fold: body.fold
         });
         sendJson(res, 200, serializeTreeForApi(data, tree));
@@ -1493,6 +1558,7 @@ function startUiServer(paths, port = 4173, allowFallback = false, defaultLang = 
       if (req.method === "POST" && reqUrl.pathname === "/api/remove") {
         const body = await readJsonBody(req);
         const data = loadData(paths);
+        checkExpectedVersion(data, body.expectedUpdatedAt);
         const { tree } = applyRemoveTask(paths, data, body.id, { force: Boolean(body.force) });
         sendJson(res, 200, serializeTreeForApi(data, tree));
         return;
@@ -1500,6 +1566,7 @@ function startUiServer(paths, port = 4173, allowFallback = false, defaultLang = 
       if (req.method === "POST" && reqUrl.pathname === "/api/split") {
         const body = await readJsonBody(req);
         const data = loadData(paths);
+        checkExpectedVersion(data, body.expectedUpdatedAt);
         const titles = Array.isArray(body.titles) ? body.titles : [];
         sendJson(res, 200, serializeTreeForApi(data, applySplitTask(paths, data, body.id, titles).tree));
         return;
@@ -1507,7 +1574,10 @@ function startUiServer(paths, port = 4173, allowFallback = false, defaultLang = 
       sendJson(res, 404, { error: "Not found" });
     } catch (err) {
       const status = err && Number.isInteger(err.statusCode) ? err.statusCode : 400;
-      sendJson(res, status, { error: err instanceof Error ? err.message : String(err) });
+      sendJson(res, status, {
+        error: err instanceof Error ? err.message : String(err),
+        ...(err && err.currentUpdatedAt !== undefined ? { currentUpdatedAt: err.currentUpdatedAt } : {})
+      });
     }
   });
 
@@ -1550,17 +1620,17 @@ Commands:
       Initialize docs/project/ (overview.md, decisions.md, tasks.json, roadmap.markmap.md).
   next [--json]
       Show unblocked doing/todo leaf tasks sorted by doing -> P0 > P1 > P2.
-  list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag <tag>] [--search <kw>]
+  list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag <tag>] [--assignee <name>] [--search <kw>]
       Print the task tree (supports combinable filters).
-  add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--tags a,b] [--doc "..."] [--note "..."] [--fold]
+  add <parentId|root> "<title>" [--priority P0|P1|P2] [--depends id1,id2] [--tags a,b] [--doc "..."] [--note "..."] [--assignee <name|none>] [--expected-updated-at <iso>] [--fold]
       Add a child task with auto-incremented ID.
-  edit <id> [--title "..."] [--status ...] [--priority P0|P1|P2|none] [--depends a,b|none] [--tags a,b|none] [--doc "...|none"] [--note "..."] [--fold|--unfold]
+  edit <id> [--title "..."] [--status ...] [--priority P0|P1|P2|none] [--depends a,b|none] [--tags a,b|none] [--doc "...|none"] [--note "..."] [--assignee <name|none>] [--expected-updated-at <iso>] [--fold|--unfold]
       Edit task fields (works on both parent and leaf tasks).
-  remove <id> [--force]
+  remove <id> [--force] [--expected-updated-at <iso>]
       Remove a task (requires --force if it has children or dependents).
-  set <id> <todo|doing|review|done|blocked|dropped> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."]
+  set <id> <todo|doing|review|done|blocked|dropped> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."] [--assignee <name|none>] [--expected-updated-at <iso>]
       Update a leaf task and rebuild roadmap.markmap.md.
-  split <id> "<title1>" "<title2>" [title3...]
+  split <id> "<title1>" "<title2>" [title3...] [--expected-updated-at <iso>]
       Convert a leaf task into numbered subtasks.
   build
       Validate tasks.json and regenerate roadmap.markmap.md.
@@ -1855,6 +1925,7 @@ async function main() {
         status: filterStatus,
         priority: normalizePriority(flags.priority),
         tag: flags.tag,
+        assignee: flags.assignee,
         search: flags.search
       });
       return;
@@ -1885,7 +1956,8 @@ async function main() {
         fail('Usage: pm.mjs set <id> <status> [--priority P0|P1|P2|none] [--depends a,b|none] [--note "..."]');
       }
       const data = loadData(paths);
-      const tree = applySetStatus(paths, data, id, status, flags.note, flags.priority, flags.depends);
+      checkExpectedVersion(data, flags["expected-updated-at"]);
+      const tree = applySetStatus(paths, data, id, status, flags.note, flags.priority, flags.depends, flags.assignee);
       console.log(`[slim-pm] Updated ${id} -> ${status}. Progress: ${tree.projectDone}/${tree.projectTotal}`);
       return;
     }
@@ -1896,6 +1968,7 @@ async function main() {
         fail('Usage: pm.mjs add <parentId|root> <title> [--id <id>] [--status <status>] [--priority P0|P1|P2] [--depends a,b] [--tags a,b] [--doc "..."] [--note "..."] [--fold]');
       }
       const data = loadData(paths);
+      checkExpectedVersion(data, flags["expected-updated-at"]);
       const { newTask, tree } = applyAddTask(paths, data, parentArg, title, flags);
       console.log(`[slim-pm] Added ${newTask.id} (${newTask.title}). Progress: ${tree.projectDone}/${tree.projectTotal}`);
       return;
@@ -1917,12 +1990,14 @@ async function main() {
         flags.tags !== undefined ||
         flags.doc !== undefined ||
         flags.note !== undefined ||
+        flags.assignee !== undefined ||
         Boolean(flags.fold) ||
         Boolean(flags.unfold);
       if (!hasEditField) {
         fail('Usage: pm.mjs edit <id> requires at least one option (--title, --status, --priority, --depends, --tags, --doc, --note, --fold, --unfold).');
       }
       const data = loadData(paths);
+      checkExpectedVersion(data, flags["expected-updated-at"]);
       const tree = applyEditTask(paths, data, id, {
         title: flags.title,
         status: flags.status,
@@ -1931,6 +2006,7 @@ async function main() {
         tags: flags.tags,
         doc: flags.doc,
         note: flags.note,
+        assignee: flags.assignee,
         fold: flags.fold ? true : (flags.unfold ? false : undefined)
       });
       console.log(`[slim-pm] Edited ${id}. Progress: ${tree.projectDone}/${tree.projectTotal}`);
@@ -1943,6 +2019,7 @@ async function main() {
         fail("Usage: pm.mjs remove <id> [--force]");
       }
       const data = loadData(paths);
+      checkExpectedVersion(data, flags["expected-updated-at"]);
       const { removedIds, tree } = applyRemoveTask(paths, data, id, { force: Boolean(flags.force) });
       console.log(`[slim-pm] Removed ${removedIds.join(", ")}. Progress: ${tree.projectDone}/${tree.projectTotal}`);
       return;
@@ -1954,6 +2031,7 @@ async function main() {
         fail("Usage: pm.mjs split <id> <title1> <title2> [title3...]");
       }
       const data = loadData(paths);
+      checkExpectedVersion(data, flags["expected-updated-at"]);
       const { created, tree } = applySplitTask(paths, data, id, subTitles);
       console.log(`[slim-pm] Split ${id} into ${created.map((c) => c.id).join(", ")}. Progress: ${tree.projectDone}/${tree.projectTotal}`);
       return;
