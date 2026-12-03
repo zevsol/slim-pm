@@ -1352,6 +1352,18 @@ test("P9.1 filter pills remove their own state and Clear All resets every filter
   bar.children[5].onclick();
   assert.deepEqual(popover.classList.removed, ["open"]);
   assert.equal(context.renderCount, 6);
+
+  context.hideDone = true;
+  context.currentView = "stages";
+  assert.equal(vm.runInContext("hasActiveFilters()", context), true);
+  vm.runInContext("renderActiveFilterPills(true)", context);
+  assert.deepEqual(bar.children.map((pill) => pill.textContent), ["Hide done ×", "Clear Filters"]);
+  context.currentView = "focus";
+  assert.equal(vm.runInContext("hasActiveFilters()", context), false);
+  vm.runInContext("renderActiveFilterPills(true)", context);
+  assert.equal(bar.hidden, true);
+  assert.equal(bar.children.length, 0);
+  assert.equal(context.hideDone, true, "Focus should ignore but preserve the hide-done setting");
 });
 
 test("P6.6 UI exposes bilingual review status, Focus batch selection, and a review package", () => {

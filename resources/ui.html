@@ -1910,7 +1910,7 @@
     }
 
     function hasActiveFilters() {
-      return Boolean(hideDone || filterStatus !== "all" || filterPriority !== "all" || filterTag || searchQuery);
+      return Boolean((hideDone && currentView !== "focus") || filterStatus !== "all" || filterPriority !== "all" || filterTag || searchQuery);
     }
 
     function clearActiveFilters() {
