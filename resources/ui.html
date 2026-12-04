@@ -82,6 +82,7 @@
       --cc-glass-border: rgba(148, 184, 230, 0.22);
     }
     html:has(dialog[open]), body:has(dialog[open]), body.modal-open { overflow: hidden; }
+    html { scrollbar-gutter: stable; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body {
@@ -236,6 +237,11 @@
     .submode-pills button.active { background: var(--surface); color: var(--primary); font-weight: 600; box-shadow: var(--shadow-xs); }
 
     .action-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .active-filter-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -7px 0 16px; }
+    .active-filter-bar[hidden] { display: none; }
+    .active-filter-pill { border: 1px solid var(--border); border-radius: 999px; padding: 4px 9px; background: var(--primary-soft); color: var(--primary); font: inherit; font-size: 11.5px; cursor: pointer; }
+    .active-filter-pill:hover { border-color: var(--primary-bright); background: var(--surface-mid); }
+    .active-filter-clear { border: none; background: transparent; color: var(--text-dim); font: inherit; font-size: 11.5px; text-decoration: underline; cursor: pointer; }
     .search-wrap { position: relative; display: flex; align-items: center; }
     .search-wrap .icon { position: absolute; left: 10px; color: var(--text-faint); pointer-events: none; width: 15px; height: 15px; }
     .search-input {
@@ -848,10 +854,12 @@
           <button id="hideDoneBtn" class="btn" type="button"></button>
           <button id="rebuildBtn" class="btn icon-only" type="button"></button>
           <button id="addDecisionBtn" class="btn primary" type="button" style="display:none;"></button>
-          <button id="addStageBtn" class="btn primary" type="button"></button>
+          <button id="addTaskBtn" class="btn primary" type="button" style="display:none;"></button>
+          <button id="addStageBtn" class="btn primary" type="button" style="display:none;"></button>
         </div>
       </div>
 
+      <div id="activeFilterPills" class="active-filter-bar" aria-label="Active filters" hidden></div>
       <section id="metricsGrid" class="metrics-grid"></section>
       <section id="mainContent"></section>
     </main>
@@ -1393,8 +1401,15 @@
         descDecisions: "Append-only architecture & scope decisions from decisions.md",
         descDocs: "Read project markdown specifications and notes directly",
         searchPh: "Search tasks, #tags, docs...",
+        searchFilter: "Search",
+        activeFilters: "Active filters",
+        removeFilter: "Remove filter",
+        taskDestination: "Add to",
+        chooseDestination: "Choose a destination",
+        destinationRoot: "Top-level stage",
         filterBtn: "Filter",
         hideDone: "Hide done",
+        newTask: "New Task",
         newStage: "New Stage",
         rebuildTitle: "Rebuild roadmap.markmap.md",
         mNext: "AI Next Hop",
@@ -1612,8 +1627,15 @@
         descDecisions: "来自 decisions.md 的不可变架构与边界拍板记录",
         descDocs: "直接预览项目概述、决策记录与任务关联文档",
         searchPh: "搜索 ID、标题、#标签、文档...",
+        searchFilter: "搜索",
+        activeFilters: "当前筛选条件",
+        removeFilter: "移除筛选",
+        taskDestination: "添加到",
+        chooseDestination: "选择目标位置",
+        destinationRoot: "顶层阶段",
         filterBtn: "筛选",
         hideDone: "隐藏已完成",
+        newTask: "新建任务",
         newStage: "新增阶段",
         rebuildTitle: "重新生成 roadmap.markmap.md",
         mNext: "AI 下一跳",
@@ -1888,7 +1910,64 @@
     }
 
     function hasActiveFilters() {
-      return Boolean(hideDone || filterStatus !== "all" || filterPriority !== "all" || filterTag || searchQuery);
+      return Boolean((hideDone && currentView !== "focus") || filterStatus !== "all" || filterPriority !== "all" || filterTag || searchQuery);
+    }
+
+    function clearActiveFilters() {
+      filterStatus = "all";
+      filterPriority = "all";
+      filterTag = "";
+      searchQuery = "";
+      hideDone = false;
+      const search = document.getElementById("searchInput");
+      if (search) search.value = "";
+      document.getElementById("filterPopover").classList.remove("open");
+      renderAll();
+    }
+
+    function renderActiveFilterPills(showTaskFilters) {
+      const bar = document.getElementById("activeFilterPills");
+      if (!bar) return;
+      bar.setAttribute("aria-label", t("activeFilters"));
+      bar.replaceChildren();
+      bar.hidden = !showTaskFilters || !hasActiveFilters();
+      if (bar.hidden) return;
+
+      const addPill = (label, value, clear) => {
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "active-filter-pill";
+        const hasValue = value !== "";
+        pill.textContent = label + (hasValue ? ": " + value : "") + " ×";
+        pill.setAttribute("aria-label", t("removeFilter") + " " + label + (hasValue ? ": " + value : ""));
+        pill.onclick = () => { clear(); renderAll(); };
+        bar.appendChild(pill);
+      };
+      if (filterStatus !== "all") {
+        addPill(t("statusFilterLbl"), filterStatus === "ready" ? t("filterReady") : statusLabel(filterStatus), () => { filterStatus = "all"; });
+      }
+      if (filterPriority !== "all") {
+        addPill(t("prioFilterLbl"), filterPriority, () => { filterPriority = "all"; });
+      }
+      if (filterTag) {
+        addPill(t("tags"), "#" + filterTag, () => { filterTag = ""; });
+      }
+      if (searchQuery) {
+        addPill(t("searchFilter"), searchQuery, () => {
+          searchQuery = "";
+          const search = document.getElementById("searchInput");
+          if (search) search.value = "";
+        });
+      }
+      if (hideDone && currentView !== "focus") {
+        addPill(t("hideDone"), "", () => { hideDone = false; });
+      }
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "active-filter-clear";
+      clear.textContent = t("clearFilters");
+      clear.onclick = clearActiveFilters;
+      bar.appendChild(clear);
     }
 
     function matchesSelf(node) {
@@ -1938,24 +2017,30 @@
       document.getElementById("searchInput").placeholder = t("searchPh");
       document.getElementById("rebuildBtn").title = t("rebuildTitle");
       const addDecisionBtn = document.getElementById("addDecisionBtn");
+      const addTaskBtn = document.getElementById("addTaskBtn");
       const addStageBtn = document.getElementById("addStageBtn");
       addDecisionBtn.innerHTML = '<span class="icon">' + icon("plus") + '</span><span>' + t("ccDecisionHeading") + "</span>";
+      addTaskBtn.innerHTML = '<span class="icon">' + icon("plus") + '</span><span>' + t("newTask") + "</span>";
       addStageBtn.innerHTML = '<span class="icon">' + icon("plus") + '</span><span>' + t("newStage") + "</span>";
       addDecisionBtn.style.display = currentView === "decisions" ? "" : "none";
-      addStageBtn.style.display = currentView === "decisions" ? "none" : "";
+      addTaskBtn.style.display = currentView === "focus" || currentView === "by-tag" ? "" : "none";
+      addStageBtn.style.display = currentView === "stages" ? "" : "none";
+      document.getElementById("rebuildBtn").style.display = currentView === "stages" ? "" : "none";
       const hideBtn = document.getElementById("hideDoneBtn");
       hideBtn.className = "btn" + (hideDone ? " active" : "");
       hideBtn.innerHTML = '<span class="icon">' + icon("eyeOff") + '</span><span>' + t("hideDone") + "</span>";
       const fBtn = document.getElementById("filterTrigger");
       const showTaskFilters = currentView !== "docs" && currentView !== "decisions" && !(currentView === "stages" && stageSubMode === "markmap");
+      const showHideDone = showTaskFilters && currentView !== "focus";
       const searchWrap = document.querySelector(".search-wrap");
       if (searchWrap) searchWrap.style.display = showTaskFilters ? "" : "none";
       fBtn.style.display = showTaskFilters ? "" : "none";
-      hideBtn.style.display = showTaskFilters ? "" : "none";
+      hideBtn.style.display = showHideDone ? "" : "none";
       if (!showTaskFilters) document.getElementById("filterPopover").classList.remove("open");
       const hasAdvFilter = hasActiveFilters();
       fBtn.className = "btn" + (hasAdvFilter ? " active" : "");
       fBtn.innerHTML = '<span class="icon">' + icon("filter") + '</span><span>' + t("filterBtn") + (hasAdvFilter ? " ●" : "") + "</span>";
+      renderActiveFilterPills(showTaskFilters);
     }
 
     function fillSelectOptions(sel, items, preferred) {
@@ -2281,7 +2366,11 @@
         allBtn.type = "button";
         allBtn.className = "side-tag-btn" + (!filterTag ? " active" : "");
         allBtn.innerHTML = "<span>" + t("allTags") + '</span><span class="mono">' + state.allTags.length + "</span>";
-        allBtn.onclick = () => navigateToView("stages", () => { filterTag = ""; });
+        const targetView = ["focus", "stages", "by-tag"].includes(currentView) ? currentView : "stages";
+        allBtn.onclick = () => navigateToView(targetView, () => {
+          if (targetView === "stages" && stageSubMode === "markmap") stageSubMode = "all";
+          filterTag = "";
+        });
         tagEl.appendChild(allBtn);
 
         for (const tg of state.allTags) {
@@ -2289,7 +2378,9 @@
           b.type = "button";
           b.className = "side-tag-btn mono" + (filterTag.toLowerCase() === tg.toLowerCase() ? " active" : "");
           b.innerHTML = "<span>#" + escapeHtml(tg) + '</span><span style="color:var(--text-faint)">' + (tagCounts.get(tg.toLowerCase()) || 0) + "</span>";
-          b.onclick = () => navigateToView("stages", () => {
+          const targetView = ["focus", "stages", "by-tag"].includes(currentView) ? currentView : "stages";
+          b.onclick = () => navigateToView(targetView, () => {
+            if (targetView === "stages" && stageSubMode === "markmap") stageSubMode = "all";
             filterTag = filterTag.toLowerCase() === tg.toLowerCase() ? "" : tg;
           });
           tagEl.appendChild(b);
@@ -3576,16 +3667,7 @@
       clearBtn.className = "btn";
       clearBtn.style.alignSelf = "flex-end";
       clearBtn.textContent = t("clearFilters");
-      clearBtn.onclick = () => {
-        filterStatus = "all";
-        filterPriority = "all";
-        filterTag = "";
-        searchQuery = "";
-        document.getElementById("searchInput").value = "";
-        hideDone = false;
-        pop.classList.remove("open");
-        renderAll();
-      };
+      clearBtn.onclick = clearActiveFilters;
       pop.appendChild(clearBtn);
     }
 
@@ -3842,9 +3924,9 @@
     }
 
     function modalTagPickerMarkup() {
-      return '<div class="field"><label>' + t("tags") + '</label>' +
-        '<div class="modal-tag-picker" data-modal-tag-picker></div>' +
-        '<div class="modal-tag-add"><input class="ctrl" type="text" data-modal-new-tag placeholder="' + t("tagNewPh") + '" />' +
+      return '<div class="field"><label id="modalTagPickerLabel">' + t("tags") + '</label>' +
+        '<div class="modal-tag-picker" data-modal-tag-picker role="group" aria-labelledby="modalTagPickerLabel"></div>' +
+        '<div class="modal-tag-add"><input class="ctrl" type="text" data-modal-new-tag aria-label="' + t("tagNewPh") + '" placeholder="' + t("tagNewPh") + '" />' +
         '<button class="btn" type="button" data-modal-add-tag>' + t("tagAdd") + '</button></div>' +
         '<div class="modal-hint">' + t("tagSelectHint") + '</div></div>';
     }
@@ -3920,7 +4002,7 @@
       const decisions = (docsMeta && docsMeta.decisions) || [];
       const fileOptions = files.map((file) => '<option value="' + escapeHtml(file.path || file.name) + '">' + escapeHtml(file.path || file.name) + '</option>').join("");
       const decisionOptions = decisions.map((dec) => '<option value="' + escapeHtml(dec.id) + '">' + escapeHtml(dec.id + " · " + dec.title) + '</option>').join("");
-      return '<div class="field"><label>' + t("lblDoc") + '</label><select class="ctrl" name="doc"><option value="">' + t("docNone") + '</option>' +
+      return '<div class="field"><label for="modalLinkedDoc">' + t("lblDoc") + '</label><select class="ctrl" id="modalLinkedDoc" name="doc"><option value="">' + t("docNone") + '</option>' +
         (fileOptions ? '<optgroup label="' + t("docFiles") + '">' + fileOptions + '</optgroup>' : "") +
         (decisionOptions ? '<optgroup label="' + t("docDecisions") + '">' + decisionOptions + '</optgroup>' : "") +
         '</select></div>';
@@ -3957,6 +4039,59 @@
         const first = dlg.querySelector('input:not([type="hidden"]), textarea, select');
         if (first) first.focus();
       }, 0);
+    }
+
+    function openAddTaskModal() {
+      const previousIds = new Set(flattenNodes(state.roots).map(({ node }) => node.id));
+      const stageOptions = state.roots.map((stage) =>
+        '<option value="' + escapeHtml(stage.id) + '">' + escapeHtml(stage.id + " · " + stage.title) + "</option>"
+      ).join("");
+      openModal(
+        t("newTask"),
+        '<div class="field"><label for="newTaskParent">' + t("taskDestination") + '</label><select class="ctrl" id="newTaskParent" name="parent" required><option value="">' + t("chooseDestination") + '</option><option value="root">' + t("destinationRoot") + '</option>' + stageOptions + '</select></div>' +
+        '<div class="field"><label for="newTaskTitle">' + t("lblTitle") + '</label><input class="ctrl" id="newTaskTitle" name="title" required /></div>' +
+        '<div class="modal-selector-grid">' +
+          '<div class="field"><label for="newTaskPriority">' + t("lblPriority") + '</label><select class="ctrl" id="newTaskPriority" name="priority"><option value="">' + t("none") + '</option><option value="P0">' + t("prioP0") + '</option><option value="P1">' + t("prioP1") + '</option><option value="P2">' + t("prioP2") + '</option></select></div>' +
+          linkedDocOptionsMarkup() +
+          '<div data-task-dependencies hidden style="grid-column:1 / -1;"></div>' +
+          '<div style="grid-column:1 / -1;">' + modalTagPickerMarkup() + '</div>' +
+        '</div>' +
+        '<div class="field"><label for="newTaskNote">' + t("lblNotes") + '</label><input class="ctrl" id="newTaskNote" name="note" /></div>',
+        async (fd) => {
+          const parent = fd.get("parent");
+          state = await api("/api/add", {
+            parent,
+            title: fd.get("title"),
+            priority: fd.get("priority"),
+            tags: collectModalTags(document.getElementById("modalForm")),
+            depends: fd.getAll("depends"),
+            doc: fd.get("doc"),
+            note: fd.get("note")
+          });
+          invalidateMarkmap();
+          if (activeDrawerId) closeDrawer(true);
+          goBackAfterAdd(previousIds);
+          toast(parent === "root" ? t("addedStage") : t("addedChild"));
+        },
+        true
+      );
+      const form = document.getElementById("modalForm");
+      const parentSelect = form.querySelector('select[name="parent"]');
+      const dependencies = form.querySelector("[data-task-dependencies]");
+      const updateDependencies = () => {
+        const parent = parentSelect.value;
+        const needsDependencies = Boolean(parent && parent !== "root");
+        dependencies.hidden = !needsDependencies;
+        dependencies.innerHTML = needsDependencies ? dependencyPickerMarkup(parent) : "";
+      };
+      parentSelect.addEventListener("change", updateDependencies);
+      updateDependencies();
+      if (currentView === "by-tag" && filterTag) {
+        const selectedTag = Array.from(form.querySelectorAll("[data-modal-tag-picker] [data-tag]")).find(
+          (button) => button.dataset.tag.toLowerCase() === filterTag.toLowerCase()
+        );
+        if (selectedTag) selectedTag.setAttribute("aria-pressed", "true");
+      }
     }
 
     function openAddChildModal(parentId) {
@@ -4502,6 +4637,11 @@
     });
     document.getElementById("commandCenterBtn").onclick = () => openCommandCenter();
     document.getElementById("addDecisionBtn").onclick = openDecisionDialog;
+    document.getElementById("addTaskBtn").onclick = () => {
+      const action = () => openAddTaskModal();
+      if (activeDrawerId && drawerDirty) guardDrawerTransition(action);
+      else action();
+    };
     document.getElementById("ccClose").onclick = () => document.getElementById("commandCenterDialog").close();
     document.getElementById("decisionDialogClose").onclick = () => document.getElementById("decisionDialog").close();
     document.querySelectorAll("[data-cc-tab]").forEach((btn) => {
