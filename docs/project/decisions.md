@@ -69,3 +69,43 @@
 - **Decision**: Standardize AI task handoff as `todo -> doing -> review -> done`: AI agents mark verified work `review` (never `done` unilaterally), while `done` is applied only after human review/PR approval or explicit user authorization. Sync this rule across `AGENTS.md`, `SKILL.md`, `overview.md`, and the Web UI `Next AI prompt` generator.
 - **Reason**: Prevents AI agents from self-closing tasks or prematurely unlocking dependent tasks before human verification, completing the `DEC-008` review loop.
 - **Linked Task**: `P4.8`
+
+### DEC-012 | 2026-12-02 | Web UI 体验规整：决策派生状态与 Supersedes、三栏文档及上下文操作栏
+- **Decision**: 保持 `decisions.md` append-only，决策状态采用关联任务自动派生 + 可选 `Supersedes: DEC-XXX` 反向标旧（方案 A+B），底角展示 `日期 · @actor`；项目文档升级为三栏（左分组目录树含行数护栏 + 中阅读区 + 右大纲 TOC）；按视图规整顶部主按钮、消除滚动条跳动、统一抽屉/弹窗选择器并瘦身命令中心接入 `doctor`。
+- **Reason**: 消除切页跳动、视图错位与信息重复，在不破坏零依赖与单一真相源前提下显著提升日常人机协作顺手度。
+- **Linked Task**: `P9.1`, `P9.2`, `P9.3`, `P9.4`, `P9.5`
+- **Approved By**: @zevsol
+
+### DEC-013 | 2026-12-02 | 单包 npm (`slim-pm`) + `skills/slim-pm/` 单一真源目录与发布排期防冲突
+- **Decision**: 锁定无作用域单包名 `slim-pm`；将运行时资产（`SKILL.md`、`scripts/pm.mjs`、`resources/`）收口至 `skills/slim-pm/` 同时兼容 `npm` 与 `npx skills add`，根目录保留 2 行转发垫片 `scripts/pm.mjs`（不入 npm 包）；目录收口、Skill 触发词升级与公开文档/截图/OIDC 发布统一排在 `P8`/`P9` 之后执行。
+- **Reason**: 兼顾 `npx slim-pm` 短命令体验与 `npx skills add` 目录边界洁净，同时避免文件搬家与 `P8`/`P9` 开发冲突及文档/截图返工。
+- **Linked Task**: `P7.4`, `P7.5`, `P7.1`, `P7.2`, `P7.3`
+
+### DEC-014 | 2026-12-02 | 结构化批量拆分与独立软删除体系（与 dropped 分离）
+- **Decision**: 重设计叶子任务拆分为逐行结构化预览弹窗（默认 2 行、实时编号、粘贴清单解析、可选继承标签/优先级、前端防呆）；将默认删除改为独立逻辑删除（`deletedAt`/`deletedReason`/`deletedByParent`，保留原 `status` 供恢复，与 `dropped` 分离），列表采用原位删除线留痕样式，点开为冻结只读明细并保留次级「彻底删除」与 CLI `remove --purge` / `restore`。
+- **Reason**: 消除空白文本框拆分黑盒与误报错，避免误删不可逆且防止软删污染 AI 上下文，同时保持业务放弃（`dropped`）与误删回收语义清晰。
+- **Linked Task**: `P9.6`, `P9.7`
+
+### DEC-015 | 2026-12-03 | 任务级时间戳与 Web UI 外部变更手动刷新提示（含 NEW 标记）
+- **Decision**: 为 `tasks.json` 节点新增可选 `createdAt`/`updatedAt`（仅更新自身、旧任务缺省不造假、`next --json` 不输出以省 Token，抽屉展示完整时间、列表行轻度显示相对更新时间）；Web UI 轮询检测到磁盘任务变更时改为顶部摘要横幅（`+新增/~更新/-删除` + 新增 ID）等用户点刷新再渲染，刷新后为新增任务挂持续 `NEW` 徽章并支持跳转定位，同时结合 `localStorage` 静默标出关闭页面期间的新增任务。
+- **Reason**: 让人工清楚感知 AI 每次写入了哪些新任务与何时更新，避免 5 秒静默刷新打断阅读，同时守住零依赖与 AI 上下文省 Token 边界。
+- **Linked Task**: `P9.8`
+- **Approved By**: @zevsol
+
+### DEC-016 | 2026-12-04 | Web UI 三层统一状态提示与操作反馈体系（L1 就地微反馈 / L2 Top-Layer 语义 Toast / L3 静默同步）
+- **Decision**: 重构全站反馈为三层体系：L1 详情抽屉保存按钮升级为 4 态（无改动禁用→未保存琥珀药丸→保存中防连点→原地绿色 `✓ 已保存` 1.5s），全站异步提交统一防连点、复制按钮就地短变 `✓`；L2 升级为顶部居中 4 语义图标 Toast 栈（最多 3 条、悬停暂停、含撤销动作插槽、`popover="manual"` 穿透 `<dialog>` Top Layer）；L3 顶栏 5 秒静默轮询不再闪「同步中」并统一表单内联报错自动清除。
+- **Reason**: 彻底解决保存与复制无感知、Toast 远离视线且被弹窗遮挡及轮询闪烁噪点，并为 `P9.4`/`P9.5`/`P9.7`/`P9.8` 提供统一前端反馈底座避免返工。
+- **Linked Task**: `P9.9`
+- **Approved By**: @zevsol
+
+### DEC-017 | 2026-12-04 | 顶部双卡升级为「AI 派活台 + 双层卡点雷达」（含多条浮层与下游解锁诊断）
+- **Decision**: 将顶部 `#metricsGrid` 排除 `stages/markmap` 后升级为对称双行动雷达：左卡展示头号推荐任务 + 「共 N 项可执行」浮层与一键复制 AI 派活提示词（无可执行时区分完工/待审卡口/全阻塞 3 态）；右卡识别「硬阻塞 `blocked` + 锁住下游依赖的 `review` 审批卡口（含解锁数）」，1 条直开抽屉、`>=2` 条展开分组浮层并附列表筛选入口。
+- **Reason**: 让开发者在 3 秒内既能向多 Agent 并行派活，又能一次看清全部硬阻塞与人工审批瓶颈，消除单条截断与重复噪点。
+- **Linked Task**: `P9.10`
+- **Approved By**: @zevsol
+
+### DEC-018 | 2026-12-05 | 前端零构建原生 ESM + CSS 模块拆分与浏览器 Favicon / 动态标题规范
+- **Decision**: 保持零依赖、零 `node_modules`、零构建器以兼容 `npm` / `npx github:` / `npx skills add` / `slim-pm install` 四渠道开箱即跑；将 `resources/ui.html` 拆分为 HTML 骨架 + `resources/ui/styles/*.css` + `resources/ui/js/*.js` 原生模块，由 `server.mjs` 安全托管 `/assets/ui/*` 并递归复制 `resources/`；同时复用 `logo.svg` 补齐 `<link rel="icon">`、`/favicon.ico` & `/favicon.svg` 零 404 路由与 `<项目名> · slim-pm` 动态标题。
+- **Reason**: 消除近 5,000 行单文件前端的 Token 浪费与多 worktree 并发冲突，让后续 `P9.2~P9.10` 在干净小模块中推进，并提升多项目本地控制台辨识度。
+- **Linked Task**: `P8.7`, `P9.11`
+- **Approved By**: @zevsol
