@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-02T15:25:54.658+08:00",
+  "updatedAt": "2026-12-05T20:54:06.059+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -154,12 +154,13 @@
       "id": "P4.4",
       "parent": "P4",
       "title": "Publish GitHub repo & npm package (or npx github fallback)",
-      "status": "doing",
-      "note": "Pushing GitHub repo zevsol/slim-pm; npm publish will run via P4.5 Action",
+      "status": "todo",
+      "note": "GitHub 仓库 zevsol/slim-pm 已推送；npm 首版发布已统一收口至 P7.3（OIDC），待 P7.3 完成后收尾",
       "priority": "P2",
       "dependsOn": [
         "P4.2",
-        "P4.3"
+        "P4.3",
+        "P7.3"
       ]
     },
     {
@@ -221,7 +222,7 @@
       "id": "P4.9",
       "parent": "P4",
       "title": "将 .qoder 本地配置目录加入 .gitignore",
-      "status": "review",
+      "status": "done",
       "note": "已忽略 .qoder/ 且保留本地文件；check-ignore、build、语法检查、35/35 测试、doctor 与 npm pack 通过",
       "priority": "P2",
       "tags": [
@@ -396,7 +397,7 @@
       "parent": "P7",
       "title": "整理对外公开文档与施工残留，按第一人称用户视角重写中英文 README",
       "status": "todo",
-      "note": "保持 docs/*.html 仅留本地不入库，整理对外公开规划，强化作者痛点叙事与各 Agent 一行接入指南",
+      "note": "第一人称重写中英 README；补全跨工具一行安装矩阵与适用边界；发包前标注 github fallback 防 404；同步 skills/slim-pm/ 结构与 doctor/import/archive/review 命令；清理历史 notes 积压（保留本地 docs/*.html）",
       "priority": "P1",
       "tags": [
         "docs"
@@ -404,7 +405,9 @@
       "doc": "DEC-006",
       "dependsOn": [
         "P6.3",
-        "P6.4"
+        "P6.4",
+        "P7.4",
+        "P7.5"
       ]
     },
     {
@@ -412,7 +415,7 @@
       "parent": "P7",
       "title": "补齐推广与 SEO 物料（UI 高清截图/动图、徽章、Topics、keywords、CHANGELOG）",
       "status": "todo",
-      "note": "截取浅色冰川风 UI 与抽屉图嵌入 README，补齐 package.json keywords、GitHub Topics/Social Preview 与 CHANGELOG.md",
+      "note": "基于 P9 终版 UI 截高清图/动图嵌入 README；补全 package.json keywords（agent-skills/claude-code/cursor/codex/gemini-cli/doc-guard/task-manager/adr）、15 词 GitHub Topics 与 CHANGELOG.md",
       "priority": "P1",
       "dependsOn": [
         "P6.2",
@@ -432,16 +435,53 @@
       "parent": "P7",
       "title": "适配 npm Trusted Publishing（OIDC）并完成首个正式版本发布",
       "status": "todo",
-      "note": "精简 publish.yml 适配 OIDC，首次发包后在 npmjs.com 绑定 zevsol/slim-pm 并验证 tag 自动发布",
+      "note": "修复 publish.yml 中 NPM_TOKEN 与 OIDC Trusted Publishing 冲突；锁定单包 slim-pm 首版发布并绑定 zevsol/slim-pm 验证 tag 自动发版；发包后切 README 首选为 npx slim-pm install 并收口 P4.4",
       "priority": "P2",
       "dependsOn": [
         "P7.1",
-        "P7.2"
+        "P7.2",
+        "P7.4",
+        "P7.5"
       ],
       "tags": [
         "release"
       ],
       "doc": "DEC-006"
+    },
+    {
+      "id": "P7.4",
+      "parent": "P7",
+      "title": "将 Skill 运行时资产收口至 skills/slim-pm/ 单一真源目录（兼容 npm 与 npx skills add）",
+      "status": "todo",
+      "note": "移动 SKILL.md/scripts/pm.mjs/resources/ 至 skills/slim-pm/；锁定单包 slim-pm 与 bin/files 白名单；根目录留 2 行转发垫片 scripts/pm.mjs（不入包）并适配 CI 与测试",
+      "priority": "P0",
+      "dependsOn": [
+        "P8",
+        "P9"
+      ],
+      "tags": [
+        "cli",
+        "release",
+        "workflow"
+      ],
+      "doc": "DEC-013"
+    },
+    {
+      "id": "P7.5",
+      "parent": "P7",
+      "title": "升级 SKILL.md 触发词与多行 YAML 解析，补齐 install/init 跨工具引导提示",
+      "status": "todo",
+      "note": "重构 SKILL.md 单行高触发 description 与 compatibility 字段并同步全量命令；parseSkillMarkdown 支持 YAML 多行折叠；install 提示 .gitignore/--global，init 提示未装 Skill",
+      "priority": "P1",
+      "dependsOn": [
+        "P7.4"
+      ],
+      "tags": [
+        "cli",
+        "docs",
+        "workflow"
+      ],
+      "doc": "DEC-013"
     },
     {
       "id": "P8",
@@ -487,8 +527,8 @@
       "id": "P8.3",
       "parent": "P8",
       "title": "新增 pm.mjs import 通用第三方导入（Markdown 清单 + JSON）",
-      "status": "todo",
-      "note": "通用 md 复选框与 JSON 数组导入(支持 stdin/--dry-run/--doc)，不做专用适配；详见 p8-3.md",
+      "status": "done",
+      "note": "审查通过且用户批准完成；通用 md/json 导入、并发校验、异步 stdin 与 dry-run 预览已通过 44/44 测试并提交 PR",
       "priority": "P1",
       "tags": [
         "core",
@@ -512,6 +552,297 @@
         "ui"
       ],
       "doc": "docs/project/notes/p8-4.md"
+    },
+    {
+      "id": "P8.5",
+      "parent": "P8",
+      "title": "按职责拆解 scripts/pm.mjs 为多模块 scripts/lib/*.mjs 并确立工程规约",
+      "status": "todo",
+      "note": "按 L0/L1/L2 单向分层拆分 fs-paths/tasks/import/docs/doctor/install/server；installSkill 改为递归复制 scripts/；升级语法检查与按域拆 test/*.test.mjs，并在 AGENTS.md 固化行数与分层规约",
+      "priority": "P0",
+      "tags": [
+        "refactor",
+        "core",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P8.6",
+      "parent": "P8",
+      "title": "修复全局安装、子目录/Worktree 寻址、沙盒 npx 依赖与 Skill 版本号漂移缺陷",
+      "status": "todo",
+      "note": "resolvePaths 支持向上查找项目根与 Git worktree 回溯主仓；SKILL.md 与 Cursor 规则按全局 slim-pm > 脚本路径 > npx 分级防沙盒 EPERM；内嵌单一版本号防副本卡死 0.1.0；doctor 检测全局与项目双装漂移及 Cursor 全局限制",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "cli",
+        "core",
+        "bug"
+      ]
+    },
+    {
+      "id": "P8.7",
+      "parent": "P8",
+      "title": "按零构建原生 ESM + CSS 拆分 resources/ui.html 为多模块并确立前端规约",
+      "status": "todo",
+      "note": "将 ~5000 行 ui.html 拆为纯骨架 + resources/ui/styles/*.css + resources/ui/js/*.js；server.mjs 安全托管 /assets/ui/*；install.mjs 递归复制 resources/；扩展前端语法检查、迁移 UI 测试并在 AGENTS.md 固化前端模块规约；详见 p8-7.md",
+      "priority": "P0",
+      "dependsOn": [
+        "P8.5",
+        "P9.1"
+      ],
+      "tags": [
+        "refactor",
+        "ui",
+        "workflow"
+      ],
+      "doc": "docs/project/notes/p8-7.md"
+    },
+    {
+      "id": "P8.8",
+      "parent": "P8",
+      "title": "内置任务密度与轻量模板规约（SKILL.md 编写口诀 + resources/note.template.md + doctor 超长 note 告警）",
+      "status": "todo",
+      "note": "在 SKILL.md 补充 ~10 行任务粒度/字段密度/4段 note 口诀（省 Token）；工具包新增 resources/note.template.md（不污染用户目录）并支持按需生成绑定 notes/<id>.md；doctor 对超长 tasks.json note 字段给出温和告警；单测覆盖模板生成与 doctor 校验",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "cli",
+        "docs",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P9",
+      "parent": null,
+      "title": "Web UI 深度体验打磨、三栏文档与交互规整",
+      "status": null,
+      "note": "消除切页跳动与视图按钮错位；升级决策日志（自适应高度/派生状态+Supersedes/归属人）、三栏项目文档、统一选择器与标签整理、命令中心提纯",
+      "tags": [
+        "ui",
+        "ux"
+      ],
+      "doc": "DEC-012"
+    },
+    {
+      "id": "P9.1",
+      "parent": "P9",
+      "title": "修复切页/弹窗滚动条跳动，按视图规整顶部操作栏与侧栏标签筛选",
+      "status": "done",
+      "note": "PR #9 (b0d379a) 已通过 6/6 CI 并 Squash 合并至 main；含滚动条防跳动、按视图规整操作栏、侧栏标签留视图、筛选药丸条及 Focus hideDone 边界修复",
+      "priority": "P0",
+      "tags": [
+        "ui",
+        "ux"
+      ],
+      "doc": "DEC-012"
+    },
+    {
+      "id": "P9.2",
+      "parent": "P9",
+      "title": "升级决策日志：视口自适应高度、关联派生状态与 Supersedes、底角时间归属人、搜索与去重",
+      "status": "todo",
+      "note": "去掉 820px 硬上限并保留列表滚动位置；按方案 A+B 从关联任务派生落地状态并支持可选 Supersedes 反向标记已替代；卡片底角显示 日期·@actor 并修双重@，接入 defaultActor；开放决策搜索并去重中右栏元信息",
+      "priority": "P1",
+      "dependsOn": [
+        "P9.1",
+        "P8.7"
+      ],
+      "tags": [
+        "ui",
+        "ux",
+        "core"
+      ],
+      "doc": "DEC-012"
+    },
+    {
+      "id": "P9.3",
+      "parent": "P9",
+      "title": "重构项目文档为三栏阅读器（左分组目录树 + 中阅读区 + 右大纲 TOC）",
+      "status": "todo",
+      "note": "左侧目录按 core/notes/引用分组并展示 lineCount/lineCap 行数护栏角标；中栏展示路径/行数/复制原文；大屏右侧自动抽取 H1-H3 页内大纲 TOC 锚点跳转",
+      "priority": "P1",
+      "dependsOn": [
+        "P9.1",
+        "P8.7"
+      ],
+      "tags": [
+        "ui",
+        "ux",
+        "docs"
+      ],
+      "doc": "DEC-012"
+    },
+    {
+      "id": "P9.4",
+      "parent": "P9",
+      "title": "统一详情抽屉与新增弹窗选择器（依赖/文档/assignee/多行标题）并增强按标签视图操作",
+      "status": "todo",
+      "note": "详情抽屉升级依赖勾选器、文档下拉与自动增高标题并对齐 meta-matrix；新增弹窗补 assignee；按标签卡片支持预带标签新建、记忆折叠态及重命名/合并/清空标签原子接口",
+      "priority": "P1",
+      "dependsOn": [
+        "P9.1",
+        "P9.9"
+      ],
+      "tags": [
+        "ui",
+        "ux",
+        "core"
+      ],
+      "doc": "DEC-012"
+    },
+    {
+      "id": "P9.5",
+      "parent": "P9",
+      "title": "命令中心瘦身提纯并接入 doctor，补齐聚焦队列阻塞分组与快捷键规整",
+      "status": "todo",
+      "note": "精简命令中心冗余手打表单并接入 doctor 体检；快捷键规整为 Ctrl+K 开命令中心与 / 聚焦搜索；聚焦队列动态展示阻塞组，阶段树补全部展开/折叠并明确 Markmap 源码文案",
+      "priority": "P2",
+      "dependsOn": [
+        "P9.1",
+        "P9.9"
+      ],
+      "tags": [
+        "ui",
+        "ux",
+        "cli"
+      ],
+      "doc": "DEC-012"
+    },
+    {
+      "id": "P9.6",
+      "parent": "P9",
+      "title": "重设计「批量拆分任务」结构化弹窗与属性继承（替代空白多行文本框）",
+      "status": "todo",
+      "note": "逐行结构化编辑+实时编号预览+粘贴清单解析+可选继承标签与优先级+不足2条禁用防呆+脏抽屉保护；详见 p9-6.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P9.4"
+      ],
+      "tags": [
+        "ui",
+        "ux",
+        "core"
+      ],
+      "doc": "docs/project/notes/p9-6.md"
+    },
+    {
+      "id": "P9.7",
+      "parent": "P9",
+      "title": "物理删除升级为独立逻辑删除（deletedAt 软删 + 列表留痕样式 + 冻结只读明细与恢复）",
+      "status": "todo",
+      "note": "独立 deletedAt/deletedReason/deletedByParent 与 dropped 分离；原位删除线留痕+冻结只读明细+恢复/彻底删除(--purge)+撤销 Toast；详见 p9-7.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P9.4",
+        "P9.9"
+      ],
+      "tags": [
+        "core",
+        "cli",
+        "ui",
+        "ux"
+      ],
+      "doc": "docs/project/notes/p9-7.md"
+    },
+    {
+      "id": "P9.8",
+      "parent": "P9",
+      "title": "新增任务级时间戳（createdAt/updatedAt）与 UI 外部变更提示刷新及 NEW 新增高亮",
+      "status": "todo",
+      "note": "节点可选 createdAt/updatedAt（不进 next --json、旧数据缺省兼容，抽屉全量+列表行相对更新时间）；轮询检测变更改顶部摘要横幅手动刷新+NEW 持续徽章与定位跳转+localStorage 跨会话离线新增轻标；详见 p9-8.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5",
+        "P9.1",
+        "P9.9"
+      ],
+      "tags": [
+        "core",
+        "ui",
+        "ux"
+      ],
+      "doc": "docs/project/notes/p9-8.md"
+    },
+    {
+      "id": "P9.9",
+      "parent": "P9",
+      "title": "重构全站三层统一状态提示与操作反馈体系（保存 4 态 / 顶部 Top-Layer 语义 Toast 栈 / 按钮微反馈与顶栏降噪）",
+      "status": "todo",
+      "note": "L1 抽屉保存 4 态（无改动禁用/未保存药丸/保存中/原地绿勾 1.5s）+ 全站异步防连点与复制就地绿勾；L2 顶部居中 4 语义 Toast 栈（含撤销插槽与 popover Top Layer 穿透弹窗）；L3 顶栏 5s 轮询降噪与表单内联报错统一；详见 p9-9.md",
+      "priority": "P0",
+      "dependsOn": [
+        "P9.1",
+        "P8.7"
+      ],
+      "tags": [
+        "ui",
+        "ux"
+      ],
+      "doc": "docs/project/notes/p9-9.md"
+    },
+    {
+      "id": "P9.10",
+      "parent": "P9",
+      "title": "升级顶部双卡为「AI 派活台 + 双层卡点雷达」（多条浮层 / 一键派活 / 待审卡口解锁诊断）",
+      "status": "todo",
+      "note": "排除 markmap 仅在 focus/stages/by-tag 展示；左卡补一键复制派活提示词+多条可执行浮层+无任务 3 态诊断；右卡识别硬阻塞与锁下游 review 卡口（含解锁数），1 条直达抽屉、多条展开分组浮层与筛选入口；详见 p9-10.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P9.9"
+      ],
+      "tags": [
+        "ui",
+        "ux"
+      ],
+      "doc": "docs/project/notes/p9-10.md"
+    },
+    {
+      "id": "P9.11",
+      "parent": "P9",
+      "title": "补齐浏览器标签页 Favicon（复用 logo.svg + /favicon.ico 零 404）与动态项目标题",
+      "status": "todo",
+      "note": "在 ui.html <head> 声明 <link rel='icon' type='image/svg+xml' href='/assets/logo'>；server.mjs 响应 /favicon.ico 与 /favicon.svg 消除 404；标签页标题动态显示「<项目名> · slim-pm」便于多开项目辨识",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.7"
+      ],
+      "tags": [
+        "ui",
+        "ux"
+      ],
+      "doc": "DEC-018"
+    },
+    {
+      "id": "P10",
+      "parent": null,
+      "title": "远期演进：仓库外置唯一控制面与跨 Worktree 协作探索",
+      "status": null,
+      "note": "首版发布（P7）之后推进，不阻塞 P7.4；探索将账本彻底抽离业务代码仓的终极形态",
+      "tags": [
+        "architecture",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P10.1",
+      "parent": "P10",
+      "title": "设计并验证仓库外置唯一账本模式（SLIM_PM_HOME + 按 Git Remote 绑定项目）",
+      "status": "todo",
+      "note": "支持仓内/外置双模式；外置时以归一化 Git Remote 稳定绑定项目、独立私有 Git 仓跨设备同步，明确双根安全文档读取与 AI 沙盒权限边界",
+      "priority": "P2",
+      "dependsOn": [
+        "P8.6"
+      ],
+      "tags": [
+        "architecture",
+        "cli",
+        "workflow"
+      ]
     }
   ]
 }
