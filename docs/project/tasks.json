@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-05T20:54:06.059+08:00",
+  "updatedAt": "2026-12-05T22:00:57.939+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -544,7 +544,11 @@
       "note": "archive/unarchive+跨归档依赖满足+UI 已归档折叠区与决策追溯；详见 p8-4.md",
       "priority": "P1",
       "dependsOn": [
-        "P8.1"
+        "P8.1",
+        "P8.5",
+        "P9.12",
+        "P9.7",
+        "P9.8"
       ],
       "tags": [
         "core",
@@ -564,6 +568,9 @@
         "refactor",
         "core",
         "workflow"
+      ],
+      "dependsOn": [
+        "P8.9"
       ]
     },
     {
@@ -617,6 +624,56 @@
       ]
     },
     {
+      "id": "P8.9",
+      "parent": "P8",
+      "title": "紧急：全局架构、Schema 契约与全量需求总审视（由高能力模型执笔）",
+      "status": "todo",
+      "note": "作为所有未开工任务的唯一前置总闸：统一 tasks.json v2 Schema(归档/软删/时间戳)、前后端模块边界、Stitch 全站视觉底座、全球+国产 Agent 注册表与脱敏契约及最终执行序；详见 p8-9.md",
+      "priority": "P0",
+      "tags": [
+        "architecture",
+        "core",
+        "workflow"
+      ],
+      "doc": "docs/project/notes/p8-9.md"
+    },
+    {
+      "id": "P8.10",
+      "parent": "P8",
+      "title": "后端 Agent 生效环境扫描引擎（全球+国产主流声明式注册表）、脱敏 API、agents CLI 与 doctor 联动",
+      "status": "todo",
+      "note": "声明式注册表覆盖全球+国产13大主流官方配置；默认合并项目+全局且支持仅项目内；realpath 软链去重与覆盖/禁用解析；100%只读强制脱敏 /api/agent-env、agents CLI 与 doctor 联动；详见 p8-10.md",
+      "priority": "P0",
+      "dependsOn": [
+        "P8.5",
+        "P8.6"
+      ],
+      "tags": [
+        "core",
+        "cli",
+        "security",
+        "agent-env"
+      ],
+      "doc": "docs/project/notes/p8-10.md"
+    },
+    {
+      "id": "P8.11",
+      "parent": "P8",
+      "title": "Dogfooding 研发排期痛点改善：拓扑波次（Wave）计算、doctor 依赖抢跑体检与批量依赖/前置插入 CLI",
+      "status": "todo",
+      "note": "解决大批量任务下 ID 序与执行序脱节、依赖漏配抢跑及逐条改依赖繁琐痛点：新增拓扑波次计算、doctor 计划顺序体检与批量依赖/insert-before CLI；详见 p8-11.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "core",
+        "cli",
+        "workflow"
+      ],
+      "doc": "docs/project/notes/p8-11.md"
+    },
+    {
       "id": "P9",
       "parent": null,
       "title": "Web UI 深度体验打磨、三栏文档与交互规整",
@@ -650,7 +707,7 @@
       "priority": "P1",
       "dependsOn": [
         "P9.1",
-        "P8.7"
+        "P9.12"
       ],
       "tags": [
         "ui",
@@ -668,7 +725,7 @@
       "priority": "P1",
       "dependsOn": [
         "P9.1",
-        "P8.7"
+        "P9.12"
       ],
       "tags": [
         "ui",
@@ -777,7 +834,7 @@
       "priority": "P0",
       "dependsOn": [
         "P9.1",
-        "P8.7"
+        "P9.12"
       ],
       "tags": [
         "ui",
@@ -809,13 +866,68 @@
       "note": "在 ui.html <head> 声明 <link rel='icon' type='image/svg+xml' href='/assets/logo'>；server.mjs 响应 /favicon.ico 与 /favicon.svg 消除 404；标签页标题动态显示「<项目名> · slim-pm」便于多开项目辨识",
       "priority": "P1",
       "dependsOn": [
-        "P8.7"
+        "P9.12"
       ],
       "tags": [
         "ui",
         "ux"
       ],
       "doc": "DEC-018"
+    },
+    {
+      "id": "P9.12",
+      "parent": "P9",
+      "title": "全站 UI 视觉换代与三分区壳层重塑（Stitch 原型吸收 + 统一 Design Tokens）",
+      "status": "todo",
+      "note": "紧接 P8.7 模块拆分后执行，作为 P9.2-P9.14 与 P8.4 的统一新底座：Stitch 全站原型留档 docs/*.html 并吸收为原生零构建 Design Tokens 与三分区侧栏壳层（推进/契约文档/Agent环境）；详见 p9-12.md",
+      "priority": "P0",
+      "dependsOn": [
+        "P8.7"
+      ],
+      "tags": [
+        "ui",
+        "ux",
+        "design"
+      ],
+      "doc": "docs/project/notes/p9-12.md"
+    },
+    {
+      "id": "P9.13",
+      "parent": "P9",
+      "title": "Web UI 新增「Agent 生效环境透视」页面（Doc Guard 体检条 + Agent 视角 + 5 大维度 + 脱敏预览）",
+      "status": "todo",
+      "note": "顶部上下文 Token/冲突/版本漂移体检条 + Agent 视角与项目/全局/禁用筛选 + 5 大维度只读卡片 + 右侧 Markdown/脚本树/脱敏 MCP 抽屉；详见 p9-13.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P9.12",
+        "P9.9",
+        "P8.10"
+      ],
+      "tags": [
+        "ui",
+        "ux",
+        "agent-env"
+      ],
+      "doc": "docs/project/notes/p9-13.md"
+    },
+    {
+      "id": "P9.14",
+      "parent": "P9",
+      "title": "Web UI 计划编排升级：拓扑执行波次（Wave）视角与可视化批量依赖调整",
+      "status": "todo",
+      "note": "可视化展示 Wave 0..N 拓扑执行波次与关键路径、抢跑告警，支持多选批量改依赖与前置插入防环预览；详见 p9-14.md",
+      "priority": "P1",
+      "dependsOn": [
+        "P9.12",
+        "P9.9",
+        "P8.11"
+      ],
+      "tags": [
+        "ui",
+        "ux",
+        "workflow"
+      ],
+      "doc": "docs/project/notes/p9-14.md"
     },
     {
       "id": "P10",
@@ -836,7 +948,8 @@
       "note": "支持仓内/外置双模式；外置时以归一化 Git Remote 稳定绑定项目、独立私有 Git 仓跨设备同步，明确双根安全文档读取与 AI 沙盒权限边界",
       "priority": "P2",
       "dependsOn": [
-        "P8.6"
+        "P8.6",
+        "P7.3"
       ],
       "tags": [
         "architecture",
