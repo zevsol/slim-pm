@@ -126,3 +126,8 @@
 - **Decision**: Keep `scripts/pm.mjs` as the CLI entry and distribute `scripts/` through npm and portable Skill installs. Allow Markmap to use shared L0 helpers and record the one-way same-layer composition edges in the architecture contract.
 - **Reason**: Keep the CLI usable from either distribution and apply the same full-module syntax check locally, in CI, and before publishing.
 - **Linked Task**: `P8.5`
+
+### DEC-022 | 2026-12-07 | Native Web UI module boundaries and verification
+- **Decision**: The Web UI uses a single native ESM entry and local CSS, with one-way frontend layers and component-owned templates. Project data, navigation and drafts each have an owner. The entry wires named actions across components. Check static imports, dependency cycles and module size in `npm run check`.
+- **Reason**: Preserve existing interactions and portable installation while giving the P9 tasks independent shell, view and component boundaries.
+- **Linked Task**: `P8.7`

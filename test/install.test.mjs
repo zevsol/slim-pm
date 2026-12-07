@@ -101,7 +101,7 @@ test("install supports dry-run, all targets, idempotency, --force, auto detectio
   });
 });
 
-test("installed skills serve nested assets and exclude hidden and temporary resources", async () => {
+test("fresh and upgraded skills serve the module entry and nested assets", async () => {
   await withTempDirAsync(async (tmp) => {
     const source = path.join(tmp, "source");
     const dest = path.join(tmp, "destination");
@@ -116,7 +116,21 @@ test("installed skills serve nested assets and exclude hidden and temporary reso
     fs.writeFileSync(path.join(fixture, ".hidden", "ignored.js"), "ignored\n");
 
     runCli(["init", "--root", dest]);
-    runCli(["install", "--target", "agents,claude", "--root", dest], sourcePm);
+    const oldResources = path.join(dest, ".agents", "skills", "slim-pm", "resources");
+    fs.mkdirSync(oldResources, { recursive: true });
+    const oldShell = path.join(oldResources, "ui.html");
+    const legacyHtml = "<!doctype html><title>Legacy UI shell</title>\n";
+    fs.writeFileSync(oldShell, legacyHtml);
+    const entry = path.join(oldResources, "ui", "js", "app.js");
+    const args = ["install", "--target", "agents,claude", "--root", dest, "--force", "--json"];
+    const preview = runCliJson([...args, "--dry-run"], sourcePm);
+    assert.ok(preview.updated.includes(oldShell));
+    assert.ok(preview.created.includes(entry));
+    assert.equal(fs.readFileSync(oldShell, "utf8"), legacyHtml);
+    assert.equal(fs.existsSync(entry), false);
+    const applied = runCliJson(args, sourcePm);
+    assert.deepEqual(applied.updated, preview.updated);
+    assert.deepEqual(applied.created, preview.created);
     for (const target of [".agents", ".claude"]) {
       const skill = path.join(dest, target, "skills", "slim-pm");
       const installedFixture = path.join(skill, "resources", "ui", "js", "nested");
@@ -127,6 +141,12 @@ test("installed skills serve nested assets and exclude hidden and temporary reso
         assert.equal(await asset.text(), "export const bundled = true;\n");
         const html = await (await fetch(`${baseUrl}/`)).text();
         assert.match(html, /data-csrf="[a-f0-9]+"/);
+        const entryUrl = /<script type="module" src="([^"]+)"><\/script>/.exec(html)?.[1];
+        assert.equal(entryUrl, "/assets/ui/js/app.js");
+        const module = await fetch(baseUrl + entryUrl);
+        assert.equal(module.status, 200);
+        assert.match(module.headers.get("content-type"), /^application\/javascript/);
+        assert.equal(await module.text(), fs.readFileSync(path.join(REPO_ROOT, "resources", "ui", "js", "app.js"), "utf8"));
         const css = await fetch(`${baseUrl}/assets/ui/styles/tokens.css`);
         assert.equal(css.status, 200);
         assert.match(await css.text(), /\[data-theme="dark"\]/);

@@ -128,7 +128,13 @@ function main() {
   runNode(["--check", path.join(scriptsDir, "pm.mjs")]);
   for (const moduleName of modules) runNode(["--check", path.join(libDir, moduleName)]);
 
-  const { errors, warnings } = checkUiModules(path.join(projectRoot, "resources", "ui", "js"));
+  const frontend = path.join(projectRoot, "resources", "ui", "js");
+  if (!existsSync(path.join(frontend, "app.js"))) {
+    console.error("Missing UI module entry: resources/ui/js/app.js");
+    process.exitCode = 1;
+    return;
+  }
+  const { errors, warnings } = checkUiModules(frontend);
   for (const warning of warnings) console.warn(`Warning: ${warning}`);
   for (const error of errors) console.error(error);
   if (errors.length) process.exitCode = 1;

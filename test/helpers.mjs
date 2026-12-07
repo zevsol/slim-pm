@@ -69,6 +69,14 @@ function readTasks(rootDir) {
   return JSON.parse(fs.readFileSync(path.join(rootDir, "docs", "project", "tasks.json"), "utf8"));
 }
 
+function filesUnder(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const target = path.join(directory, entry.name);
+    if (entry.isDirectory()) return filesUnder(target);
+    return entry.isFile() ? [target] : [];
+  });
+}
+
 function writeTasks(rootDir, data) {
   fs.writeFileSync(path.join(rootDir, "docs", "project", "tasks.json"), JSON.stringify(data, null, 2) + "\n", "utf8");
 }
@@ -120,4 +128,5 @@ export {
   readTasks,
   writeTasks,
   withUiServer,
+  filesUnder,
 };

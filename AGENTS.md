@@ -30,10 +30,13 @@ All AI coding agents working in this repository must follow these rules before r
 
 - **Zero runtime dependencies**: `package.json` `"dependencies"` must stay `{}`. Use Node.js `>= 18` built-in `node:*` modules only.
 - **Backend modules**: Keep `scripts/pm.mjs` as the thin CLI entry. Follow the one-way layers in `docs/project/architecture.md` §3. Keep each backend module at 600 lines or fewer and aim for 400. Add doctor checks in their domain modules and register them in `doctor.mjs`. Add HTTP endpoints to the route table in `server.mjs`. Keep tests in the matching domain suite.
-- **Self-contained Web UI (`resources/ui.html`)**:
-  - Must use pure **LF** line endings.
-  - Zero external URLs, CDNs, or remote fonts; zero native `alert` / `confirm` / `prompt`.
-  - Escape all dynamic HTML (XSS protection), keep CSRF checks on `POST /api/*`, and preserve EN/ZH bilingual parity.
+- **Self-contained Web UI**:
+  - Keep `resources/ui.html` as the shell, with local CSS links and one native ESM entry. Component modules own their Drawer and Dialog templates. Keep theme tokens first, then shell layout, shared components and feature styles. Preserve the cascade, including responsive overrides.
+  - Use one-way imports under `resources/ui/js/`: L4 app and action composition → L3 shell, views and feature components → L2 shared UI → L1 model, API and selectors → L0 constants, translation and escaping. Layers can also import lower layers directly. Same-layer edges are limited to the composition rules in `tools/check.mjs`.
+  - Keep project snapshots, workspace state and component drafts with their owners. Pass named actions and read interfaces into components. Browser globals are host interfaces only.
+  - Use static relative imports with explicit `.js` suffixes, with zero cycles. Aim for 400 lines per module and enforce 600 as the maximum. `npm run check` validates syntax, imports and module size.
+  - Use native CSS and pure **LF**. Keep zero external URLs, CDNs, remote fonts, runtime dependencies and build tools. Preserve EN/ZH parity and avoid native `alert` / `confirm` / `prompt`.
+  - Use text DOM APIs or context-appropriate escaping for dynamic content. Preserve CSRF checks on `POST /api/*` and the file-level optimistic version for task writes. Serve UI assets through the allowlisted local `/assets/ui/*` route and include them in the portable runtime.
 - **Cross-platform safety**: Enforce LF line endings per `.gitattributes` and use `node:path` rather than POSIX path assumptions.
 - **Clean npm package**: Preserve `package.json` `"files"` whitelist — never expose `docs/`, `test/`, `.github/`, `AGENTS.md`, or `CONTRIBUTING.md` in `npm pack`.
 
