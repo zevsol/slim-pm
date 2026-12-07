@@ -143,10 +143,10 @@ markmap:
   - Note: 去掉 820px 硬上限并保留列表滚动位置；按方案 A+B 从关联任务派生落地状态并支持可选 Supersedes 反向标记已替代；卡片底角显示 日期·@actor 并修双重@，接入 defaultActor；开放决策搜索并去重中右栏元信息
 - ⬜ **P9.3** `[P1]` 重构项目文档为三栏阅读器（左分组目录树 + 中阅读区 + 右大纲 TOC） `#ui` `#ux` `#docs` *(after: P9.1, P9.12)* <!-- markmap: fold -->
   - Doc: `DEC-012`
-  - Note: 左侧目录按 core/notes/引用分组并展示 lineCount/lineCap 行数护栏角标；中栏展示路径/行数/复制原文；大屏右侧自动抽取 H1-H3 页内大纲 TOC 锚点跳转
+  - Note: 左侧目录按 core/notes/引用分组（notes 磁盘扁平、UI 按阶段与活跃/已完成折叠自动分组）并展示 lineCount/lineCap 行数护栏角标；中栏展示路径/行数/复制原文；大屏右侧自动抽取 H1-H3 页内大纲 TOC 锚点跳转
 - ⬜ **P9.4** `[P1]` 统一详情抽屉与新增弹窗选择器（依赖/文档/assignee/多行标题）并增强按标签视图操作 `#ui` `#ux` `#core` *(after: P9.1, P9.9)* <!-- markmap: fold -->
   - Doc: `DEC-012`
-  - Note: 详情抽屉升级依赖勾选器、文档下拉与自动增高标题并对齐 meta-matrix；新增弹窗补 assignee；按标签卡片支持预带标签新建、记忆折叠态及重命名/合并/清空标签原子接口
+  - Note: 详情抽屉升级依赖勾选器、多文档芯片选择器（doc 兼容 string|string[] 上限5条，首条为主文档+列表显+N，按 DEC/notes/契约自动分色，CLI 补 --add-doc/--remove-doc）与自动增高标题并对齐 meta-matrix；新增弹窗补 assignee；按标签卡片支持预带标签新建、记忆折叠态及原子标签管理；详见 architecture.md
 - ⬜ **P9.5** `[P2]` 命令中心瘦身提纯并接入 doctor，补齐聚焦队列阻塞分组与快捷键规整 `#ui` `#ux` `#cli` *(after: P9.1, P9.9)* <!-- markmap: fold -->
   - Doc: `DEC-012`
   - Note: 精简命令中心冗余手打表单并接入 doctor 体检；快捷键规整为 Ctrl+K 开命令中心与 / 聚焦搜索；聚焦队列动态展示阻塞组，阶段树补全部展开/折叠并明确 Markmap 源码文案

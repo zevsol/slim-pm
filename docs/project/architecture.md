@@ -13,7 +13,8 @@
 | `purgedIds[]` | file | `remove --purge` | no | no | P9.7 |
 | `id` / `parent` / `title` / `fold` | node | add/edit/split/import | id, title | yes | core |
 | `status` / `priority` / `dependsOn` | leaf | set/edit | yes | yes | core |
-| `note` / `tags[]` / `doc` | node | add/edit/set | yes | yes | core |
+| `note` / `tags[]` | node | add/edit/set | yes | yes | core |
+| `doc` (`string \| string[]`) | node | add/edit/set | yes | yes | core / P9.4 |
 | `assignee` | leaf | add/edit/set | yes (if set) | yes | P8.1 (done) |
 | `createdAt` / `updatedAt` | node | see §2.3 | **no** | yes | P9.8 |
 | `deletedAt` / `deletedReason` / `deletedByParent` | node | remove/restore | **no** (excluded) | yes | P9.7 |
@@ -21,6 +22,8 @@
 
 **Dual `updatedAt` rule**: file-level `data.updatedAt` is the *only* optimistic-lock version
 (`--expected-updated-at`, HTTP 409). Node-level `updatedAt` is display-only and MUST NOT be used for concurrency.
+
+**Multi-doc `doc` rule (P9.4)**: backward-compatible `string | string[]` (max 5 entries; index `0` is primary; CLI `--doc a,b` + `edit --add-doc/--remove-doc`). List row & Markmap show primary + `+N`; UI auto-classifies chips by prefix (`DEC-` / `notes/` / contract / doc) with a drawer multi-chip picker & primary pin.
 
 ## 2. Lifecycle Interaction Matrix
 
@@ -56,6 +59,7 @@
 - `next --json`, `list` (default), waves (P8.11), Focus queue: hot file, `isDeleted` excluded.
 - `list --deleted|--all` (P9.7), `list --archived` (P8.4): opt-in only.
 - Archive file is read lazily (only when it exists) for: dep satisfaction, ID allocation, doctor, `/api/tasks`.
+- **`notes/` lifecycle & virtual grouping**: disk stays flat (`docs/project/notes/<id>.md`, no per-stage subdirs so `doc` links never break) with strict `doing`-only on-demand creation. Completed stage notes are archived/cleaned via `P8.4` / `P7.1`; `P9.3` Docs sidebar auto-groups `notes/` by stage prefix (`P8`/`P9`) and active (`doing`/`todo`, expanded) vs `done` (collapsed).
 
 ## 3. Backend Modules (`scripts/lib/*.mjs`, P8.5)
 
@@ -77,8 +81,9 @@ Strict one-way layering **L2 → L1 → L0**; no cycles; each module <= 600 line
 | L2 | `cli.mjs` | `main`, `printHelp`, `printTree` | all CLI tasks |
 
 - `scripts/pm.mjs` becomes a thin entry (`import { main } from "./lib/cli.mjs"`), kept as the published bin.
-- **Doctor check registry**: `doctor.mjs` exports `registerCheck(id, fn)`; each domain module contributes checks
-  from its own file so P8.6 / P8.8 / P8.10 / P8.11 never edit the same function.
+- **Doctor check composition (strict `L2 → L1 → L0`, zero reverse deps)**: each `L1` domain module exports
+  pure check function(s) (e.g. `getDoctorChecks()`); `L2` `doctor.mjs` statically aggregates them in a
+  declarative list so P8.6 / P8.8 / P8.10 / P8.11 never collide in one function or import `L2` from `L1`.
 - **Server route table**: `server.mjs` dispatches via a `{ "METHOD /path": handler }` map; new routes are additive rows.
 - Tests split per domain: `test/{tasks,import,doctor,install,server,ui}.test.mjs` + `test/helpers.mjs`.
 
