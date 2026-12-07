@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-07T21:32:25.024+08:00",
+  "updatedAt": "2026-12-07T21:34:27.447+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1134,7 +1134,7 @@
       "id": "P8.7.30",
       "parent": "P8.7",
       "title": "切换原生 ESM 入口和轻量 HTML",
-      "status": "review",
+      "status": "done",
       "note": "正式入口切换为原生 app.js；HTML 缩至 122 行，Drawer 和三个 Dialog 在启动时挂载。桌面及窄屏 Edge 与基线对照通过。",
       "priority": "P0",
       "dependsOn": [
@@ -1154,7 +1154,7 @@
       "id": "P8.7.31",
       "parent": "P8.7",
       "title": "完成行为测试迁移与安全全量扫描",
-      "status": "review",
+      "status": "done",
       "note": "将内联源码断言迁为行为、HTML/CSS 契约和全量安全检查。真实 HTTP 覆盖所有 JS/CSS 资源、路径校验、CSRF 与 409。67 项测试通过。",
       "priority": "P0",
       "dependsOn": [
@@ -1174,7 +1174,7 @@
       "id": "P8.7.32",
       "parent": "P8.7",
       "title": "验证安装副本、npm 内容和浏览器交付",
-      "status": "review",
+      "status": "done",
       "note": "实际 npm 包含 53 个 UI 静态资源。解包 CLI 与旧 Skill 强制升级副本均通过隔离 Edge 的真实读写、预览确认和双语双主题验证。",
       "priority": "P0",
       "dependsOn": [
@@ -1194,7 +1194,7 @@
       "id": "P8.7.33",
       "parent": "P8.7",
       "title": "固化规约与获批架构决策",
-      "status": "review",
+      "status": "done",
       "note": "在 AGENTS.md 记录单向分层、模板与状态归属、静态导入、安全红线和 400/600 行门禁；架构决策已追加为 DEC-022。",
       "priority": "P0",
       "dependsOn": [
@@ -1214,7 +1214,7 @@
       "id": "P8.7.34",
       "parent": "P8.7",
       "title": "执行整体验收并作本地交付",
-      "status": "review",
+      "status": "done",
       "note": "入口及模块语法、全量测试、打包预检、build、doctor 和桌面/窄屏浏览器均通过。留在同一分支的本地未提交工作树。",
       "priority": "P0",
       "dependsOn": [
