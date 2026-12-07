@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-07T16:59:02.841+08:00",
+  "updatedAt": "2026-12-07T17:05:59.998+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -628,8 +628,8 @@
       "id": "P8.9",
       "parent": "P8",
       "title": "紧急：全局架构、Schema 契约与全量需求总审视（由高能力模型执笔）",
-      "status": "review",
-      "note": "交付 architecture.md 契约：裁决 5 处 Schema 冲突(ID 永不复用/软删不阻归档/依赖软删阻塞/时间戳事件/双 updatedAt)、后端分层与前端落点、16 生态注册表复核、执行波次；DEC-020；doctor 与 48/48 测试通过",
+      "status": "done",
+      "note": "用户验收通过：交付 architecture.md 总契约、DEC-020、16 生态复核、多文档与 notes 治理及本地未提交硬刹车规范，解锁 P8.5",
       "priority": "P0",
       "tags": [
         "architecture",
