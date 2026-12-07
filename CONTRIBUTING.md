@@ -50,7 +50,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for commit mess
 Run all checks locally and ensure they pass cleanly before opening or updating a PR:
 
 ```bash
-npm run check         # node --check scripts/pm.mjs
+npm run check         # syntax-check the CLI entry and backend modules
 npm test              # node --test
 npm pack --dry-run    # verify npm tarball contains only whitelisted runtime files
 ```

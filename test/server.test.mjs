@@ -1,0 +1,481 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import vm from "node:vm";
+import { REPO_ROOT, PM_SCRIPT, withTempDirAsync, runCli, runCliJson, runCliExpectFail, readTasks, withUiServer } from "./helpers.mjs";
+
+test("ui server exposes HTML console and CRUD JSON APIs", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "UI Test"]);
+
+    const child = spawn(process.execPath, [PM_SCRIPT, "ui", "--root", tmp, "--port", "0"], {
+      cwd: REPO_ROOT,
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+
+    try {
+      const baseUrl = await new Promise((resolve, reject) => {
+        let out = "";
+        let errOut = "";
+        const timer = setTimeout(() => {
+          reject(new Error(`Timed out waiting for ui server. stdout=${out} stderr=${errOut}`));
+        }, 5000);
+
+        child.stdout.on("data", (chunk) => {
+          out += chunk.toString("utf8");
+          const m = /http:\/\/127\.0\.0\.1:(\d+)/.exec(out);
+          if (m) {
+            clearTimeout(timer);
+            resolve(`http://127.0.0.1:${m[1]}`);
+          }
+        });
+        child.stderr.on("data", (chunk) => {
+          errOut += chunk.toString("utf8");
+        });
+        child.on("exit", (code) => {
+          clearTimeout(timer);
+          reject(new Error(`ui server exited early (${code}). stderr=${errOut}`));
+        });
+      });
+
+      const htmlRes = await fetch(`${baseUrl}/`);
+      assert.equal(htmlRes.status, 200);
+      const htmlText = await htmlRes.text();
+      assert.ok(htmlText.includes("<title>slim-pm"));
+      const csrfMatch = /data-csrf="([a-f0-9]+)"/i.exec(htmlText);
+      assert.ok(csrfMatch, "Expected injected CSRF token in UI HTML");
+      const csrfToken = csrfMatch[1];
+
+      const tasksRes = await fetch(`${baseUrl}/api/tasks`);
+      assert.equal(tasksRes.status, 200);
+      const tasksJson = await tasksRes.json();
+      assert.equal(tasksJson.project, "UI Test");
+      assert.equal(tasksJson.projectTotal, 2);
+
+      const post = async (endpoint, payload) => {
+        const res = await fetch(`${baseUrl}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Slim-PM-Token": csrfToken },
+          body: JSON.stringify(payload)
+        });
+        return { status: res.status, body: await res.json() };
+      };
+
+      const addRes = await post("/api/add", { parent: "P1", title: "UI Task", priority: "P0" });
+      assert.equal(addRes.status, 200);
+      assert.equal(addRes.body.projectTotal, 3);
+
+      const reviewRes = await post("/api/set", { id: "P1.3", status: "review" });
+      assert.equal(reviewRes.status, 200);
+      assert.equal(reviewRes.body.counts.review, 1);
+      assert.equal(reviewRes.body.projectDone, 0);
+
+      const setRes = await post("/api/set", { id: "P1.3", status: "done", note: "Done via UI" });
+      assert.equal(setRes.status, 200);
+      assert.equal(setRes.body.projectDone, 1);
+
+      const noteRes = await post("/api/note", { id: "P1.1", note: "Updated note" });
+      assert.equal(noteRes.status, 200);
+      assert.equal(noteRes.body.roots[0].children[0].note, "Updated note");
+
+      const splitRes = await post("/api/split", { id: "P1.2", titles: ["Sub A", "Sub B"] });
+      assert.equal(splitRes.status, 200);
+      assert.equal(splitRes.body.projectTotal, 4);
+
+      const buildRes = await post("/api/build", {});
+      assert.equal(buildRes.status, 200);
+
+      const badRes = await post("/api/set", { id: "P99", status: "done" });
+      assert.equal(badRes.status, 400);
+
+      const notFoundRes = await fetch(`${baseUrl}/api/unknown`);
+      assert.equal(notFoundRes.status, 404);
+    } finally {
+      child.kill();
+    }
+  });
+});
+
+test("ui HTML avoids native alert/confirm and new /api/edit & /api/remove endpoints work cleanly", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "UI v2 Test"]);
+
+    const child = spawn(process.execPath, [PM_SCRIPT, "ui", "--root", tmp, "--port", "0"], {
+      cwd: REPO_ROOT,
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+
+    try {
+      const baseUrl = await new Promise((resolve, reject) => {
+        let out = "";
+        let errOut = "";
+        const timer = setTimeout(() => {
+          reject(new Error(`Timed out waiting for ui v2 server. stdout=${out} stderr=${errOut}`));
+        }, 5000);
+
+        child.stdout.on("data", (chunk) => {
+          out += chunk.toString("utf8");
+          const m = /http:\/\/127\.0\.0\.1:(\d+)/.exec(out);
+          if (m) {
+            clearTimeout(timer);
+            resolve(`http://127.0.0.1:${m[1]}`);
+          }
+        });
+        child.stderr.on("data", (chunk) => {
+          errOut += chunk.toString("utf8");
+        });
+        child.on("exit", (code) => {
+          clearTimeout(timer);
+          reject(new Error(`ui server exited early (${code}). stderr=${errOut}`));
+        });
+      });
+
+      const html = await (await fetch(`${baseUrl}/`)).text();
+      const csrfMatch = /data-csrf="([a-f0-9]+)"/i.exec(html);
+      assert.ok(csrfMatch, "Expected injected CSRF token in UI HTML");
+      const csrfToken = csrfMatch[1];
+      assert.equal(/\balert\s*\(/.test(html), false, "UI HTML must not use native alert()");
+      assert.equal(/\bconfirm\s*\(/.test(html), false, "UI HTML must not use native confirm()");
+      assert.equal(html.includes("cdn.tailwindcss.com"), false, "UI HTML must not load Tailwind CDN");
+      assert.equal(html.includes("fonts.googleapis.com"), false, "UI HTML must not load Google Fonts");
+      assert.equal(html.includes("lh3.googleusercontent.com"), false, "UI HTML must not load external Google image URLs");
+      assert.equal(/https?:\/\//i.test(html), false, "UI HTML must be 100% offline with zero external HTTP URLs");
+      const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+      assert.ok(scriptMatch, "Expected inline <script> in UI HTML");
+      assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "UI inline script must parse cleanly");
+      assert.ok(html.includes("Stage"));
+      assert.ok(html.includes("Decisions"));
+
+      const logoRes = await fetch(`${baseUrl}/assets/logo`);
+      assert.equal(logoRes.status, 200);
+      assert.match(logoRes.headers.get("content-type") || "", /^image\//);
+      assert.ok((await logoRes.arrayBuffer()).byteLength > 50);
+
+      const docsRes = await fetch(`${baseUrl}/api/docs`);
+      assert.equal(docsRes.status, 200);
+      const docsJson = await docsRes.json();
+      assert.ok(docsJson.files.some((f) => f.name === "overview.md"));
+      assert.ok(docsJson.files.some((f) => f.name === "decisions.md"));
+      assert.ok(docsJson.decisions.some((d) => d.id === "DEC-001"));
+
+      const docRes = await fetch(`${baseUrl}/api/doc?file=overview.md`);
+      assert.equal(docRes.status, 200);
+      const docJson = await docRes.json();
+      assert.ok(docJson.content.includes("Project Overview"));
+
+      const traversalRes = await fetch(`${baseUrl}/api/doc?file=../../package.json`);
+      assert.equal(traversalRes.status, 400);
+
+      const post = async (endpoint, payload) => {
+        const res = await fetch(`${baseUrl}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Slim-PM-Token": csrfToken },
+          body: JSON.stringify(payload)
+        });
+        return { status: res.status, body: await res.json() };
+      };
+
+      const addRes = await post("/api/add", {
+        parent: "P1",
+        title: "UI Tag Task",
+        priority: "P0",
+        tags: ["ui", "drawer"],
+        doc: "docs/ui.md"
+      });
+      assert.equal(addRes.status, 200);
+      assert.deepEqual(addRes.body.allTags, ["drawer", "ui"]);
+      assert.equal(addRes.body.counts.todo, 3);
+
+      const editRes = await post("/api/edit", {
+        id: "P1.3",
+        title: "UI Drawer Edited",
+        status: "doing",
+        tags: ["ui"],
+        doc: "DEC-004",
+        note: "Line 1\nLine 2"
+      });
+      assert.equal(editRes.status, 200);
+      assert.equal(editRes.body.counts.doing, 1);
+      const editedNode = editRes.body.roots[0].children.find((c) => c.id === "P1.3");
+      assert.equal(editedNode.title, "UI Drawer Edited");
+      assert.equal(editedNode.doc, "DEC-004");
+      assert.deepEqual(editedNode.tags, ["ui"]);
+
+      // Removing parent without force returns 400
+      const rmFail = await post("/api/remove", { id: "P1", force: false });
+      assert.equal(rmFail.status, 400);
+
+      // Removing leaf P1.3 succeeds
+      const rmOk = await post("/api/remove", { id: "P1.3", force: true });
+      assert.equal(rmOk.status, 200);
+      assert.equal(rmOk.body.projectTotal, 2);
+    } finally {
+      child.kill();
+    }
+  });
+});
+
+test("ui exits cleanly with helpful message when an explicit --port is already in use", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Port Busy Test"]);
+    const blocker = net.createServer();
+    await new Promise((resolve) => blocker.listen(0, "127.0.0.1", resolve));
+    try {
+      const busyPort = blocker.address().port;
+      const errMsg = runCliExpectFail(["ui", "--root", tmp, "--port", String(busyPort)]);
+      assert.match(errMsg, new RegExp(`Port ${busyPort} is already in use`));
+      assert.equal(errMsg.includes("Unhandled 'error' event"), false);
+    } finally {
+      await new Promise((resolve) => blocker.close(resolve));
+    }
+  });
+});
+
+test("task APIs return 409 and current version for stale writes without disk changes", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp]);
+    await withUiServer(tmp, async (baseUrl) => {
+      const html = await (await fetch(`${baseUrl}/`)).text();
+      const token = /data-csrf="([a-f0-9]+)"/i.exec(html)?.[1];
+      assert.ok(token);
+      const post = async (endpoint, body) => {
+        const res = await fetch(`${baseUrl}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Slim-PM-Token": token },
+          body: JSON.stringify(body)
+        });
+        return { status: res.status, body: await res.json() };
+      };
+      const oldVersion = readTasks(tmp).updatedAt;
+      const success = await post("/api/set", { id: "P1.1", status: "doing", assignee: "Codex", expectedUpdatedAt: oldVersion });
+      assert.equal(success.status, 200);
+      assert.equal(success.body.roots[0].children[0].assignee, "Codex");
+      const currentVersion = success.body.updatedAt;
+      assert.notEqual(currentVersion, oldVersion);
+      const tasksPath = path.join(tmp, "docs", "project", "tasks.json");
+      const mapPath = path.join(tmp, "docs", "project", "roadmap.markmap.md");
+      const beforeTasks = fs.readFileSync(tasksPath, "utf8");
+      const beforeMap = fs.readFileSync(mapPath, "utf8");
+      for (const [endpoint, body] of [
+        ["/api/set", { id: "P1.1", status: "done" }],
+        ["/api/note", { id: "P1.1", note: "stale" }],
+        ["/api/add", { parent: "P1", title: "stale" }],
+        ["/api/edit", { id: "P1.1", title: "stale" }],
+        ["/api/remove", { id: "P1.1" }],
+        ["/api/split", { id: "P1.1", titles: ["One", "Two"] }]
+      ]) {
+        const result = await post(endpoint, { ...body, expectedUpdatedAt: oldVersion });
+        assert.equal(result.status, 409, endpoint);
+        assert.equal(result.body.currentUpdatedAt, currentVersion);
+        assert.equal(fs.readFileSync(tasksPath, "utf8"), beforeTasks);
+        assert.equal(fs.readFileSync(mapPath, "utf8"), beforeMap);
+      }
+      const htmlNow = await (await fetch(`${baseUrl}/`)).text();
+      assert.match(htmlNow, /expectedUpdatedAt: state\.updatedAt/);
+      assert.match(htmlNow, /writeConflict/);
+      assert.match(htmlNow, /id="dAssignee"/);
+      assert.match(htmlNow, /id="dAssignee"[^>]*placeholder="@zevsol \/ Codex"/);
+      assert.match(htmlNow, /const hay = \[node\.id, node\.title, node\.note, node\.doc, node\.assignee/);
+    });
+  });
+});
+
+test("POST /api/* rejects CSRF attempts (wrong Content-Type, foreign Origin, cross-site Sec-Fetch-Site, missing/bad token) with 403", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "CSRF Guard Test"]);
+    await withUiServer(tmp, async (baseUrl) => {
+      const html = await (await fetch(`${baseUrl}/`)).text();
+      const csrfToken = /data-csrf="([a-f0-9]+)"/i.exec(html)?.[1] || "";
+      assert.ok(csrfToken.length >= 32, "Expected non-empty hex CSRF token");
+
+      const wrongCt = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain", "X-Slim-PM-Token": csrfToken },
+        body: "{}"
+      });
+      assert.equal(wrongCt.status, 403);
+
+      const foreignOrigin = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://evil.example",
+          "X-Slim-PM-Token": csrfToken
+        },
+        body: "{}"
+      });
+      assert.equal(foreignOrigin.status, 403);
+
+      const crossSite = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Sec-Fetch-Site": "cross-site",
+          "X-Slim-PM-Token": csrfToken
+        },
+        body: "{}"
+      });
+      assert.equal(crossSite.status, 403);
+
+      const missingToken = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: baseUrl,
+          "Sec-Fetch-Site": "same-origin"
+        },
+        body: "{}"
+      });
+      assert.equal(missingToken.status, 403);
+
+      const badToken = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: baseUrl,
+          "Sec-Fetch-Site": "same-origin",
+          "X-Slim-PM-Token": "0".repeat(csrfToken.length)
+        },
+        body: "{}"
+      });
+      assert.equal(badToken.status, 403);
+
+      const validSameOrigin = await fetch(`${baseUrl}/api/build`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: baseUrl,
+          "Sec-Fetch-Site": "same-origin",
+          "X-Slim-PM-Token": csrfToken
+        },
+        body: "{}"
+      });
+      assert.equal(validSameOrigin.status, 200);
+    });
+  });
+});
+
+test("GET /api/doc enforces safe extension allowlist and blocks symlink escapes", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Doc Security Test"]);
+    fs.writeFileSync(path.join(tmp, ".env"), "SECRET=123\n", "utf8");
+    const outsideFile = path.join(os.tmpdir(), `slim-pm-outside-${process.pid}-${Date.now()}.md`);
+    fs.writeFileSync(outsideFile, "# Secret Outside\n", "utf8");
+    let symlinkCreated = false;
+    try {
+      fs.symlinkSync(outsideFile, path.join(tmp, "docs", "project", "escape.md"));
+      symlinkCreated = true;
+    } catch (err) {
+      if (err && err.code !== "EPERM") throw err;
+    }
+
+    try {
+      await withUiServer(tmp, async (baseUrl) => {
+        assert.equal((await fetch(`${baseUrl}/api/doc?file=overview.md`)).status, 200);
+        assert.equal((await fetch(`${baseUrl}/api/doc?file=roadmap.markmap.md`)).status, 200);
+
+        const nonDocRes = await fetch(`${baseUrl}/api/doc?file=tasks.json`);
+        assert.equal(nonDocRes.status, 400);
+        const nonDocJson = await nonDocRes.json();
+        assert.match(nonDocJson.error, /unsupported document file type/i);
+
+        const envRes = await fetch(`${baseUrl}/api/doc?file=.env`);
+        assert.equal(envRes.status, 400);
+
+        if (symlinkCreated) {
+          const symRes = await fetch(`${baseUrl}/api/doc?file=escape.md`);
+          assert.equal(symRes.status, 400);
+          const symJson = await symRes.json();
+          assert.match(symJson.error, /must stay inside workspace root/i);
+        }
+      });
+    } finally {
+      fs.rmSync(outsideFile, { force: true });
+    }
+  });
+});
+
+test("P6.4 command center APIs preview installs and decisions before applying", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Command Center Test"]);
+    await withUiServer(tmp, async (baseUrl) => {
+      const html = await (await fetch(baseUrl + "/")).text();
+      const csrfToken = /data-csrf="([a-f0-9]+)"/i.exec(html)?.[1] || "";
+      assert.ok(csrfToken.length >= 32);
+      const post = async (endpoint, payload, token = csrfToken) => {
+        const res = await fetch(baseUrl + endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Slim-PM-Token": token },
+          body: JSON.stringify(payload)
+        });
+        return { status: res.status, body: await res.json() };
+      };
+
+      const next = await (await fetch(baseUrl + "/api/next")).json();
+      const cliNext = runCliJson(["next", "--root", tmp, "--json"]);
+      assert.deepEqual(next, cliNext);
+
+      const installDir = path.join(tmp, ".agents", "skills", "slim-pm");
+      assert.equal(fs.existsSync(installDir), false);
+      const installPreview = await post("/api/install/preview", { targets: ["agents"], global: false, force: false });
+      assert.equal(installPreview.status, 200);
+      assert.equal(installPreview.body.dryRun, true);
+      assert.ok(installPreview.body.created.length > 0);
+      assert.equal(fs.existsSync(installDir), false, "Install preview must not write files");
+
+      const missingPreview = await post("/api/install/apply", { targets: ["agents"], global: false, force: false });
+      assert.equal(missingPreview.status, 409);
+      assert.equal(fs.existsSync(installDir), false);
+      const installApply = await post("/api/install/apply", {
+        targets: ["agents"], global: false, force: false, previewId: installPreview.body.previewId
+      });
+      assert.equal(installApply.status, 200);
+      assert.equal(installApply.body.created.length, installPreview.body.created.length);
+      assert.equal(fs.existsSync(path.join(installDir, "SKILL.md")), true);
+
+      const globalCursor = await post("/api/install/preview", { targets: ["cursor"], global: true, force: false });
+      assert.equal(globalCursor.status, 400);
+
+      const decisionsPath = path.join(tmp, "docs", "project", "decisions.md");
+      const decisionsBefore = fs.readFileSync(decisionsPath, "utf8");
+      const docsBefore = await (await fetch(baseUrl + "/api/docs")).json();
+      const overviewDoc = docsBefore.files.find((f) => f.name === "overview.md");
+      assert.equal(overviewDoc?.lineCap, 80);
+      assert.ok(overviewDoc && overviewDoc.lineCount > 0);
+      assert.equal(typeof docsBefore.defaultActor, "string");
+
+      const decisionBody = {
+        title: "Use local preview",
+        decision: "Preview before writing",
+        reason: "Keep append operations reviewable",
+        owner: "@zevsol",
+        approvedBy: "Codex (gpt-5.4)",
+        linkedTasks: ["P1.1"]
+      };
+      const decisionPreview = await post("/api/decision/preview", decisionBody);
+      assert.equal(decisionPreview.status, 200);
+      assert.match(decisionPreview.body.entry.id, /^DEC-\d{3}$/);
+      assert.equal(decisionPreview.body.entry.approvedBy, "@zevsol · Codex (gpt-5.4)");
+      assert.ok(decisionPreview.body.markdown.includes("P1.1"));
+      assert.ok(decisionPreview.body.markdown.includes("Approved By**: @zevsol · Codex (gpt-5.4)"));
+      assert.equal(fs.readFileSync(decisionsPath, "utf8"), decisionsBefore, "Decision preview must not append");
+
+      const invalidDecision = await post("/api/decision/preview", { ...decisionBody, linkedTasks: ["P99"] });
+      assert.equal(invalidDecision.status, 400);
+      assert.equal(fs.readFileSync(decisionsPath, "utf8"), decisionsBefore);
+      const decisionApply = await post("/api/decision", { previewId: decisionPreview.body.previewId });
+      assert.equal(decisionApply.status, 200);
+      assert.equal(decisionApply.body.entry.id, decisionPreview.body.entry.id);
+      assert.ok(fs.readFileSync(decisionsPath, "utf8").includes(decisionPreview.body.markdown));
+      const docsAfter = await (await fetch(baseUrl + "/api/docs")).json();
+      assert.equal(docsAfter.decisions.find((d) => d.id === decisionApply.body.entry.id)?.approvedBy, "@zevsol · Codex (gpt-5.4)");
+
+      const noCsrf = await post("/api/decision/preview", decisionBody, "");
+      assert.equal(noCsrf.status, 403);
+    });
+  });
+});

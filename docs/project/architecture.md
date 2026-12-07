@@ -71,7 +71,7 @@ Strict one-way layering **L2 → L1c → L1b → L1a → L0**; no cycles; each m
 | L0 | `fs-paths.mjs` | `resolvePaths`, `writeFileAtomic`, `pathIsInside`, `countFileLines`, `getPackageVersion` | P8.6 (root/worktree lookup, single version) |
 | L1a | `tasks-core.mjs` | `loadData`, `validateData`, `buildTree`, `getReadyLeaves`, `formatReadyTask`, `serializeNextPayload`, `checkExpectedVersion`, `nextChildId`, `insertAfterSubtree` | P9.8 → P9.7 → P8.4 |
 | L1a | `agent-env.mjs` (new) | — (imports L0 only, never `tasks-*`) | P8.10 |
-| L1b | `markmap.mjs` | `renderMarkmap`, `formatTitle`, `formatMarkmapTags` (imports L1a only) | — |
+| L1b | `markmap.mjs` | `renderMarkmap`, `formatTitle`, `formatMarkmapTags` (imports L1a and shared L0 helpers) | — |
 | L1b | `docs.mjs` | `parseDecisionsMarkdown`, `appendDecision`, `listProjectDocs`, `readSafeProjectDoc`, `detectDefaultActor` (imports L1a) | P9.2, P9.3 |
 | L1c | `tasks-ops.mjs` | `initProject`, `saveAndBuild`, `applySetStatus`, `applySetNote`, `appendTask`, `applyAddTask`, `applyEditTask`, `applyRemoveTask`, `applySplitTask` | P9.8 → P9.7 → P8.4 |
 | L1c | `import.mjs` | `detectImportFormat`, `parseMarkdownImport`, `parseJsonImport`, `applyImportTasks` (imports L1a/L1c) | — |
@@ -82,6 +82,7 @@ Strict one-way layering **L2 → L1c → L1b → L1a → L0**; no cycles; each m
 | L2 | `cli.mjs` | `main`, `printHelp`, `printTree` | all CLI tasks |
 
 - `scripts/pm.mjs` becomes a thin entry (`import { main } from "./lib/cli.mjs"`), kept as the published bin.
+- Same-layer composition follows `import → tasks-ops`, `cli → server / install / doctor`, and `server → install`.
 - **Multi-file syntax check**: upgrade `package.json` `"check"` to validate `scripts/pm.mjs` + all `scripts/lib/*.mjs`, and switch `.github/workflows/ci.yml` & `publish.yml` from `node --check scripts/pm.mjs` to `npm run check`.
 - **Doctor check composition (strict `L2 → L1 → L0`, zero reverse deps)**: each `L1` domain module exports
   pure check function(s) (e.g. `getDoctorChecks()`); `L2` `doctor.mjs` statically aggregates them in a

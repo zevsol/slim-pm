@@ -29,6 +29,7 @@ All AI coding agents working in this repository must follow these rules before r
 ## 3. Architectural Red Lines
 
 - **Zero runtime dependencies**: `package.json` `"dependencies"` must stay `{}`. Use Node.js `>= 18` built-in `node:*` modules only.
+- **Backend modules**: Keep `scripts/pm.mjs` as the thin CLI entry. Follow the one-way layers in `docs/project/architecture.md` §3. Keep each backend module at 600 lines or fewer and aim for 400. Add doctor checks in their domain modules and register them in `doctor.mjs`. Add HTTP endpoints to the route table in `server.mjs`. Keep tests in the matching domain suite.
 - **Self-contained Web UI (`resources/ui.html`)**:
   - Must use pure **LF** line endings.
   - Zero external URLs, CDNs, or remote fonts; zero native `alert` / `confirm` / `prompt`.
@@ -57,6 +58,7 @@ Run all of the following and observe real passing output before marking a task `
 
 ```bash
 node --check scripts/pm.mjs
+npm run check          # On Windows PowerShell: npm.cmd run check
 node --test
 npm pack --dry-run      # On Windows PowerShell: npm.cmd pack --dry-run
 ```

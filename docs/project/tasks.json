@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-07T17:17:18.253+08:00",
+  "updatedAt": "2026-12-07T18:16:01.421+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -561,8 +561,8 @@
       "id": "P8.5",
       "parent": "P8",
       "title": "按职责拆解 scripts/pm.mjs 为多模块 scripts/lib/*.mjs 并确立工程规约",
-      "status": "todo",
-      "note": "按 L2→L1c→L1b→L1a→L0 无环分层拆分 util/fs-paths/tasks-core/markmap/docs/tasks-ops/import/doctor/install/server/cli（拆分 tasks-core+tasks-ops 防超600行及 tasks↔markmap 循环依赖）；installSkill 递归复制 scripts/；升级 package.json check 与 ci.yml/publish.yml 全模块语法校验；按域拆 test/*.test.mjs 并固化 AGENTS.md 规约；详见 architecture.md §3",
+      "status": "done",
+      "note": "已拆出 11 个无环模块、注册 doctor 检查和 HTTP 路由、递归安装运行时脚本并拆分测试。全模块语法检查移至 tools/，npm 包和两种 Skill 安装均验证排除开发脚本。48 项回归用例通过（另有 1 个 helper 被 Node 计数），pack dry-run、build 和 doctor --strict 通过。",
       "priority": "P0",
       "tags": [
         "refactor",

@@ -24,7 +24,7 @@
 ## 3. Hard Boundaries & Deferred Scope
 
 - **Non-Negotiable Constraints**:
-  1. **Zero dependencies**: `package.json` `dependencies` stays `{}`; Node.js stdlib only; `scripts/pm.mjs` stays self-contained.
+  1. **Zero dependencies**: `package.json` `dependencies` stays `{}`. Keep `scripts/pm.mjs` as the CLI entry and ship its Node.js standard-library-only runtime modules with npm and Skill installs.
   2. **Token minimalism**: Flat `tasks.json`, compact `next --json`, hard doc caps (`overview.md <= 80`, contracts `<= 150`, `notes/*.md <= 50`).
   3. **Single source of truth**: Only leaf nodes in `tasks.json` hold status/priority/deps; `decisions.md` is append-only with no status; `roadmap.markmap.md` is auto-generated only.
   4. **Human-friendly, zero cognitive load**: 2-step quickstart in README; complex CLI flags stay in `SKILL.md` / collapsed reference.

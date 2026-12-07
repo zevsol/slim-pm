@@ -32,7 +32,7 @@
     "resources/"
   ],
   "scripts": {
-    "check": "node --check scripts/pm.mjs",
+    "check": "node tools/check.mjs",
     "test": "node --test",
     "pm": "node scripts/pm.mjs"
   },
