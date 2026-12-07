@@ -115,3 +115,9 @@
 - **Reason**: 提前消除多任务并行改写 Schema 与旧壳返工风险，把 `slim-pm` 首版打磨为「项目管理 + Doc Guard + Agent 上下文透视 + 拓扑编排」的零依赖完整闭环。
 - **Linked Task**: `P8.9`, `P8.10`, `P8.11`, `P9.12`, `P9.13`, `P9.14`
 - **Approved By**: @zevsol
+
+### DEC-020 | 2026-12-07 | 架构契约、ID 永不复用、多文档引用、Notes 治理与本地未提交验收硬刹车
+- **Decision**: 新增 `docs/project/architecture.md`（<= 150 行）作为契约、锁定 ID 永不复用（`purgedIds[]` + 热/冷扫描）、Schema 5 项裁决与 `P9.8 → P9.7 → P8.4` 串行、`L1` 导出纯检查函数由 `L2 doctor` 静态汇集；`doc` 向后兼容升级为 `string | string[]`（上限 5 条，主文档+`+N`、按前缀自动分色胶囊，落于 `P9.4`）；`notes/` 磁盘保持扁平并结合 `P9.3` 按阶段/活跃态虚拟分组与归档清理；全仓确立默认本地未提交验收硬刹车并在 `P9.10` AI 派活台加 `localStorage` 3 档停止线闸门 + Plan 开关。
+- **Reason**: 消除并发改 Schema、循环分层、单文档覆盖、老笔记堆积及未经本地审阅自动提交/开 PR 的风险，且不增加 AI 上下文负担。
+- **Linked Task**: `P8.9`, `P8.5`, `P8.4`, `P9.3`, `P9.4`, `P9.7`, `P9.8`, `P9.10`
+- **Approved By**: @zevsol

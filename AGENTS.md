@@ -9,6 +9,7 @@ All AI coding agents working in this repository must follow these rules before r
   - Claim an existing task: `node scripts/pm.mjs set <id> doing`
   - Or create one first: `node scripts/pm.mjs add <parentId> "<title>" --priority P0|P1|P2 --note "..."`
   - After real checks pass, hand off as `review`: `node scripts/pm.mjs set <id> review --note "<what + verified>"`
+  - Split non-trivial execution into 3 stages: (1) research / brief Plan when ambiguous or cross-module (keep scratch plans out of the repo); (2) local implementation + real verification + `set <id> review` (**default stop line**); (3) commit / push / PR (**human-triggered after local diff review**).
   - **Never mark a task `done` unilaterally** — `done` is reserved for human approval (after PR/UI review) or explicit user authorization.
 - Never hand-edit `docs/project/tasks.json` or `docs/project/roadmap.markmap.md` — mutate only via `node scripts/pm.mjs`.
 - Append architectural or workflow decisions to `docs/project/decisions.md` (append-only, 3–5 lines; never fabricate `Approved By` or store status there).
@@ -21,6 +22,7 @@ All AI coding agents working in this repository must follow these rules before r
   - Create a short-lived branch: `feat/<task-id>-<slug>`, `fix/<slug>`, `docs/<slug>`, `refactor/<slug>`, `test/<slug>`, or `chore/<slug>`.
 - **Multi-agent collision rule**: If the working tree has unrelated uncommitted changes or is checked out on another task's branch, **STOP and ask the user** before switching branches or modifying files.
 - When parallel work is needed without disturbing the active branch, use an isolated worktree: `git worktree add -b <branch> .worktrees/<slug> main` (`.worktrees/` is gitignored).
+- **Default local uncommitted hard brake**: After verification passes and `set <id> review` is run, **STOP in the local uncommitted working tree** so the human can review diffs in IDE Source Control. **NEVER auto-run `git commit`, `git push`, or open a PR** without explicit user authorization in the current turn (even when authorized to commit/PR, still hand off as `review`, never `done`).
 - Open PRs against `main` using `.github/PULL_REQUEST_TEMPLATE.md` with a Conventional Commits PR title (`<type>(<scope>): <summary>`). PRs merge via **Squash and Merge**.
 - Never run destructive Git commands (`git reset --hard`, `git push --force`, `git clean -fd`) without explicit user approval.
 

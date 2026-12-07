@@ -67,3 +67,5 @@ Confirm A or B before updating docs and tasks.
 - Keep `tasks.json` notes concise (`what + boundary + how to verify`, ~30-60 chars).
 - Default AI status handoff is `todo -> doing -> review -> done`: run real build/typecheck/tests and observe output, then set the task to `review` (`pm.mjs set <id> review --note "..."`) so a human can review before closing (`review` does not unlock `dependsOn` downstream tasks).
 - Never mark a task `done` unilaterally without human approval or explicit user authorization (e.g., user asks to skip review or auto-advance).
+- **Default stop line (hard brake)**: After verification passes and `set <id> review` is run, stop in the local uncommitted workspace for human diff review. Never run `git commit`, `git push`, open a PR, or mark `done` without explicit authorization in the current turn.
+- For cross-module or ambiguous tasks, briefly align a plan before editing; do not write scratch plan files into the repository.

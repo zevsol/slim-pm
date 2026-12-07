@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-05T22:00:57.939+08:00",
+  "updatedAt": "2026-12-07T17:05:59.998+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -571,7 +571,8 @@
       ],
       "dependsOn": [
         "P8.9"
-      ]
+      ],
+      "doc": "docs/project/architecture.md"
     },
     {
       "id": "P8.6",
@@ -627,15 +628,15 @@
       "id": "P8.9",
       "parent": "P8",
       "title": "紧急：全局架构、Schema 契约与全量需求总审视（由高能力模型执笔）",
-      "status": "todo",
-      "note": "作为所有未开工任务的唯一前置总闸：统一 tasks.json v2 Schema(归档/软删/时间戳)、前后端模块边界、Stitch 全站视觉底座、全球+国产 Agent 注册表与脱敏契约及最终执行序；详见 p8-9.md",
+      "status": "done",
+      "note": "用户验收通过：交付 architecture.md 总契约、DEC-020、16 生态复核、多文档与 notes 治理及本地未提交硬刹车规范，解锁 P8.5",
       "priority": "P0",
       "tags": [
         "architecture",
         "core",
         "workflow"
       ],
-      "doc": "docs/project/notes/p8-9.md"
+      "doc": "docs/project/architecture.md"
     },
     {
       "id": "P8.10",
@@ -721,7 +722,7 @@
       "parent": "P9",
       "title": "重构项目文档为三栏阅读器（左分组目录树 + 中阅读区 + 右大纲 TOC）",
       "status": "todo",
-      "note": "左侧目录按 core/notes/引用分组并展示 lineCount/lineCap 行数护栏角标；中栏展示路径/行数/复制原文；大屏右侧自动抽取 H1-H3 页内大纲 TOC 锚点跳转",
+      "note": "左侧目录按 core/notes/引用分组（notes 磁盘扁平、UI 按阶段与活跃/已完成折叠自动分组）并展示 lineCount/lineCap 行数护栏角标；中栏展示路径/行数/复制原文；大屏右侧自动抽取 H1-H3 页内大纲 TOC 锚点跳转",
       "priority": "P1",
       "dependsOn": [
         "P9.1",
@@ -739,7 +740,7 @@
       "parent": "P9",
       "title": "统一详情抽屉与新增弹窗选择器（依赖/文档/assignee/多行标题）并增强按标签视图操作",
       "status": "todo",
-      "note": "详情抽屉升级依赖勾选器、文档下拉与自动增高标题并对齐 meta-matrix；新增弹窗补 assignee；按标签卡片支持预带标签新建、记忆折叠态及重命名/合并/清空标签原子接口",
+      "note": "详情抽屉升级依赖勾选器、多文档芯片选择器（doc 兼容 string|string[] 上限5条，首条为主文档+列表显+N，按 DEC/notes/契约自动分色，CLI 补 --add-doc/--remove-doc）与自动增高标题并对齐 meta-matrix；新增弹窗补 assignee；按标签卡片支持预带标签新建、记忆折叠态及原子标签管理；详见 architecture.md",
       "priority": "P1",
       "dependsOn": [
         "P9.1",
@@ -796,7 +797,8 @@
       "priority": "P1",
       "dependsOn": [
         "P9.4",
-        "P9.9"
+        "P9.9",
+        "P9.8"
       ],
       "tags": [
         "core",
