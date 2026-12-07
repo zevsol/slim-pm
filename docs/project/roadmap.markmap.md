@@ -115,7 +115,7 @@ markmap:
   - Note: archive/unarchive+跨归档依赖满足+UI 已归档折叠区与决策追溯；详见 p8-4.md
 - ⬜ **P8.5** `[P0]` 按职责拆解 scripts/pm.mjs 为多模块 scripts/lib/*.mjs 并确立工程规约 `#refactor` `#core` `#workflow` *(after: P8.9)* <!-- markmap: fold -->
   - Doc: `docs/project/architecture.md`
-  - Note: 按 L0/L1/L2 单向分层拆分 fs-paths/tasks/import/docs/doctor/install/server；installSkill 改为递归复制 scripts/；升级语法检查与按域拆 test/*.test.mjs，并在 AGENTS.md 固化行数与分层规约
+  - Note: 按 L2→L1c→L1b→L1a→L0 无环分层拆分 util/fs-paths/tasks-core/markmap/docs/tasks-ops/import/doctor/install/server/cli（拆分 tasks-core+tasks-ops 防超600行及 tasks↔markmap 循环依赖）；installSkill 递归复制 scripts/；升级 package.json check 与 ci.yml/publish.yml 全模块语法校验；按域拆 test/*.test.mjs 并固化 AGENTS.md 规约；详见 architecture.md §3
 - ⬜ **P8.6** `[P1]` 修复全局安装、子目录/Worktree 寻址、沙盒 npx 依赖与 Skill 版本号漂移缺陷 `#cli` `#core` `#bug` *(after: P8.5)* <!-- markmap: fold -->
   - Note: resolvePaths 支持向上查找项目根与 Git worktree 回溯主仓；SKILL.md 与 Cursor 规则按全局 slim-pm > 脚本路径 > npx 分级防沙盒 EPERM；内嵌单一版本号防副本卡死 0.1.0；doctor 检测全局与项目双装漂移及 Cursor 全局限制
 - ⬜ **P8.7** `[P0]` 按零构建原生 ESM + CSS 拆分 resources/ui.html 为多模块并确立前端规约 `#refactor` `#ui` `#workflow` *(after: P8.5, P9.1)* <!-- markmap: fold -->

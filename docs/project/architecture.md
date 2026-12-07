@@ -33,7 +33,7 @@
 - Reason: `decisions.md` `Linked Task` and notes reference IDs forever; reuse silently corrupts history.
 - Today's `nextChildId` scans hot only — fix lands in P8.4 (archive) and P9.7 (purge); a regression test is mandatory.
 
-### 2.2 State predicates (single implementation in `tasks.mjs`)
+### 2.2 State predicates (single implementation in `tasks-core.mjs`)
 | Predicate | Definition |
 |---|---|
 | `isDeleted(n)` | `n.deletedAt` present (own or cascaded) |
@@ -63,24 +63,26 @@
 
 ## 3. Backend Modules (`scripts/lib/*.mjs`, P8.5)
 
-Strict one-way layering **L2 → L1 → L0**; no cycles; each module <= 600 lines (soft 400).
+Strict one-way layering **L2 → L1c → L1b → L1a → L0**; no cycles; each module <= 600 lines (soft 400).
 
 | Layer | Module | Moves from current `pm.mjs` | Later extended by |
 |---|---|---|---|
 | L0 | `util.mjs` | `fail`, `nowLocalIso`, `normalize*`, `escapeInline`, `parseFlags`, constants | — |
 | L0 | `fs-paths.mjs` | `resolvePaths`, `writeFileAtomic`, `pathIsInside`, `countFileLines`, `getPackageVersion` | P8.6 (root/worktree lookup, single version) |
-| L1 | `tasks.mjs` | `loadData`, `validateData`, `buildTree`, `getReadyLeaves`, `apply*`, `nextChildId`, `checkExpectedVersion` | P9.8 → P9.7 → P8.4 |
-| L1 | `markmap.mjs` | `renderMarkmap`, `formatTitle`, `formatMarkmapTags` | — |
-| L1 | `import.mjs` | `detectImportFormat`, `parseMarkdownImport`, `parseJsonImport`, `applyImportTasks` | — |
-| L1 | `docs.mjs` | `parseDecisionsMarkdown`, `appendDecision`, `listProjectDocs`, `readSafeProjectDoc`, `detectDefaultActor` | P9.2, P9.3 |
-| L1 | `plan.mjs` (new) | — | P8.11 waves / critical path / batch deps |
-| L1 | `agent-env.mjs` (new) | — (imports L0 only, never `tasks.mjs`) | P8.10 |
+| L1a | `tasks-core.mjs` | `loadData`, `validateData`, `buildTree`, `getReadyLeaves`, `formatReadyTask`, `serializeNextPayload`, `checkExpectedVersion`, `nextChildId`, `insertAfterSubtree` | P9.8 → P9.7 → P8.4 |
+| L1a | `agent-env.mjs` (new) | — (imports L0 only, never `tasks-*`) | P8.10 |
+| L1b | `markmap.mjs` | `renderMarkmap`, `formatTitle`, `formatMarkmapTags` (imports L1a only) | — |
+| L1b | `docs.mjs` | `parseDecisionsMarkdown`, `appendDecision`, `listProjectDocs`, `readSafeProjectDoc`, `detectDefaultActor` (imports L1a) | P9.2, P9.3 |
+| L1c | `tasks-ops.mjs` | `initProject`, `saveAndBuild`, `applySetStatus`, `applySetNote`, `appendTask`, `applyAddTask`, `applyEditTask`, `applyRemoveTask`, `applySplitTask` | P9.8 → P9.7 → P8.4 |
+| L1c | `import.mjs` | `detectImportFormat`, `parseMarkdownImport`, `parseJsonImport`, `applyImportTasks` (imports L1a/L1c) | — |
+| L1c | `plan.mjs` (new) | — | P8.11 waves / critical path / batch deps |
 | L2 | `doctor.mjs` | `runDoctor`, `inspect*`, `printDoctorReport` | P8.6, P8.8, P8.10, P8.11 |
 | L2 | `install.mjs` | `installSkill`, `parseSkillMarkdown`, `renderCursorRule`, targets | P8.7 (recursive copy) |
 | L2 | `server.mjs` | `startUiServer`, `assertSafePostRequest`, `readJsonBody`, `sendJson`, `serializeTreeForApi`, `loadUiHtml` | P8.7, P8.10, P8.4 |
 | L2 | `cli.mjs` | `main`, `printHelp`, `printTree` | all CLI tasks |
 
 - `scripts/pm.mjs` becomes a thin entry (`import { main } from "./lib/cli.mjs"`), kept as the published bin.
+- **Multi-file syntax check**: upgrade `package.json` `"check"` to validate `scripts/pm.mjs` + all `scripts/lib/*.mjs`, and switch `.github/workflows/ci.yml` & `publish.yml` from `node --check scripts/pm.mjs` to `npm run check`.
 - **Doctor check composition (strict `L2 → L1 → L0`, zero reverse deps)**: each `L1` domain module exports
   pure check function(s) (e.g. `getDoctorChecks()`); `L2` `doctor.mjs` statically aggregates them in a
   declarative list so P8.6 / P8.8 / P8.10 / P8.11 never collide in one function or import `L2` from `L1`.
