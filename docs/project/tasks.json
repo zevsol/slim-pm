@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-07T18:16:01.421+08:00",
+  "updatedAt": "2026-12-07T18:47:33.906+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -441,7 +441,9 @@
         "P7.1",
         "P7.2",
         "P7.4",
-        "P7.5"
+        "P7.5",
+        "P7.6",
+        "P11"
       ],
       "tags": [
         "release"
@@ -482,6 +484,23 @@
         "workflow"
       ],
       "doc": "DEC-013"
+    },
+    {
+      "id": "P7.6",
+      "parent": "P7",
+      "title": "发版前转化准备：轻量定位对比、GEO/AEO 结构、演示资产、首跑摩擦审计与 zevsol.com 联动（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根（与 P7.1/P7.2 协同并把关 P7.3）：1) 1页轻量定位与竞品差异锚点（vs Linear/Task Master/OpenSpec/TODO.md）；2) README 的 GEO/AEO 问答与对比结构；3) 30-60s 演示短视频/GIF + 1280x640 Social Preview；4) 陌生人干净环境<=2分钟首跑摩擦审计；5) 研究 zevsol.com 个人网站联动方案（专题页/跳转/文章承载，做到 P7 时细化）；6) 备好中英文首发文案与渠道清单（仅准备，等 P7.3 真包上线再发布）。",
+      "priority": "P1",
+      "dependsOn": [
+        "P7.4",
+        "P7.5"
+      ],
+      "tags": [
+        "docs",
+        "growth",
+        "release"
+      ]
     },
     {
       "id": "P8",
@@ -956,6 +975,164 @@
       "tags": [
         "architecture",
         "cli",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P10.2",
+      "parent": "P10",
+      "title": "v1 落地后的大架构变更文档同步规范与防漂移治理（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根（仅在 v1 成品正式落地后评估）：梳理重大架构/契约变更对应的分层文档同步触发矩阵（README/SKILL.md/architecture.md/overview.md/CHANGELOG），评估是否引入仓库级命令与模块一致性防漂移检查及 PR 模板同步勾选项，并对齐 overview.md 阶段门禁。",
+      "priority": "P2",
+      "dependsOn": [
+        "P7.3"
+      ],
+      "tags": [
+        "architecture",
+        "docs",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P11",
+      "parent": null,
+      "title": "发版前治理、用户升级体验与生态维护设计（开放存根）",
+      "status": null,
+      "note": "不阻塞 P8/P9 开发，在 P7.3 首版正式发布前逐项展开讨论与拍板；当前仅存开放问题，暂不锁死具体方案",
+      "tags": [
+        "workflow",
+        "release",
+        "ops"
+      ]
+    },
+    {
+      "id": "P11.1",
+      "parent": "P11",
+      "title": "发布后仓库治理与低成本维护模式设计（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放问题：1) GitHub Workflow 补全范围（macos-latest、doctor --strict 进 CI、每周定时巡检、dependabot.yml 仅盯 Actions、SECURITY.md、main Branch Ruleset）；2) 个人低负担维护节奏与支持边界；3) AI 辅助处理外部 Issue/PR 的方式（本地 AI+gh vs 第三方 Bot）；4) 外部 Issue 与 docs/project/tasks.json 的隔离准入边界。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8",
+        "P9"
+      ],
+      "tags": [
+        "workflow",
+        "ci",
+        "ops"
+      ]
+    },
+    {
+      "id": "P11.2",
+      "parent": "P11",
+      "title": "Release 工程化与已安装用户 Skill 升级体验设计（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放问题：1) SemVer 与 0.x->1.0 稳定契约（tasks.json Schema / --json 输出）；2) publish.yml 自动创建 GitHub Release；3) next/beta 预发布通道；4) 发包后 npx 真包冒烟与 npm deprecate/热修回滚预案；5) 重点：已通过 slim-pm install 复制到用户项目的 Skill 如何感知过期并平滑升级（install --force 引导 / update 命令 / doctor 版本提醒等方案对比）。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8",
+        "P9"
+      ],
+      "tags": [
+        "release",
+        "cli",
+        "ux"
+      ]
+    },
+    {
+      "id": "P11.3",
+      "parent": "P11",
+      "title": "轻量运维、安全回归基线、自助排障与持续演进机制（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放问题：1) Node LTS 矩阵演进节奏（含 Node 18 EOL 退出策略）；2) 四渠道分发（npm/npx github:/npx skills add/独立拷贝）巡检方式；3) 本地 Server、路径遍历与 P8.10 脱敏安全回归基线；4) doctor 一键脱敏诊断摘要与 Troubleshooting FAQ；5) 发版后反膨胀护栏、Issue->DEC->Task 演进节奏及未来 Schema v1->v2 迁移预案。",
+      "priority": "P2",
+      "dependsOn": [
+        "P8",
+        "P9"
+      ],
+      "tags": [
+        "ops",
+        "security",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P11.4",
+      "parent": "P11",
+      "title": "外部平台与 AI Agent 生态变更跟踪适配机制（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放问题：1) AI Agent 支持分级（Tier 1 核心安装目标 vs Tier 2 P8.10 只读注册表）；2) Claude/Cursor/Codex/Gemini/国产 Agent 与 skills.sh 规范变动的跟踪方式（如结合 P8.10 官方文档 URL 定期巡检）；3) Node.js、npm OIDC、GitHub Actions Runner 及 Windows/macOS/Linux 平台差异变更的响应机制。",
+      "priority": "P2",
+      "dependsOn": [
+        "P8",
+        "P9"
+      ],
+      "tags": [
+        "agent-env",
+        "ops",
+        "ecosystem"
+      ]
+    },
+    {
+      "id": "P12",
+      "parent": null,
+      "title": "首版分发、推广与增长复盘（Distribution & Growth，开放存根）",
+      "status": null,
+      "note": "在 P7.3 首版真包上线后展开，去 SaaS 化聚焦开源开发工具高 ROI 动作；全部保留开放问题，待执行时细化，严禁 CLI/UI 遥测埋点",
+      "tags": [
+        "growth",
+        "distribution",
+        "release"
+      ]
+    },
+    {
+      "id": "P12.1",
+      "parent": "P12",
+      "title": "双生态目录与 Awesome List 收录分发（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放问题（以实际外部收录/PR 链接验收）：梳理并提交 Agent Skills 生态目录（如 skills.sh 及主流 Agent 社区目录）与精准 GitHub Awesome Lists（awesome-claude-code/awesome-cursorrules/AI coding 等），同步评估 zevsol.com 收录与入口呈现；暂不做刻意堆外链。",
+      "priority": "P1",
+      "dependsOn": [
+        "P7.3"
+      ],
+      "tags": [
+        "growth",
+        "distribution",
+        "ecosystem"
+      ]
+    },
+    {
+      "id": "P12.2",
+      "parent": "P12",
+      "title": "中英文开发者社区首波 Launch 投放与互动（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放问题（以实际发布帖链接+首48h互动验收）：结合 P7.6 准备好的动图/定位与 1 篇英+1 篇中硬核技术复盘（可同步评估发布在 zevsol.com），分波次投放英文圈（Show HN/Reddit 对应子版/X）与中文圈（V2EX/掘金/知乎/即刻）；强调真实痛点与一行体验，拒绝软文味；暂不建 Discord/重 DevRel。",
+      "priority": "P1",
+      "dependsOn": [
+        "P7.3",
+        "P7.6"
+      ],
+      "tags": [
+        "growth",
+        "distribution",
+        "community"
+      ]
+    },
+    {
+      "id": "P12.3",
+      "parent": "P12",
+      "title": "发布后 2-4 周零遥测数据复盘、反馈闭环与 open-source-growth 模板沉淀（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放问题（严禁 CLI/UI 遥测埋点，以真实观测数据+可执行改进项验收）：记录 GitHub Traffic（注意14天窗口）、Star/Clone、npm 周下载、skills.sh 安装与真实 Issue 卡点；评估各渠道及 zevsol.com 实际效果，反哺下一迭代任务，并把实战验证有效的动作沉淀为未来可复用的 open-source-growth Task Template 素材（A/B 实验与重型增长体系暂缓）。",
+      "priority": "P2",
+      "dependsOn": [
+        "P12.1",
+        "P12.2"
+      ],
+      "tags": [
+        "growth",
+        "analytics",
         "workflow"
       ]
     }
