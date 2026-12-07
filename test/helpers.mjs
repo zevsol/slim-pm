@@ -73,8 +73,8 @@ function writeTasks(rootDir, data) {
   fs.writeFileSync(path.join(rootDir, "docs", "project", "tasks.json"), JSON.stringify(data, null, 2) + "\n", "utf8");
 }
 
-async function withUiServer(tmp, fn) {
-  const child = spawn(process.execPath, [PM_SCRIPT, "ui", "--root", tmp, "--port", "0"], {
+async function withUiServer(tmp, fn, script = PM_SCRIPT) {
+  const child = spawn(process.execPath, [script, "ui", "--root", tmp, "--port", "0"], {
     cwd: REPO_ROOT,
     stdio: ["ignore", "pipe", "pipe"]
   });

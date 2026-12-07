@@ -2,7 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { REPO_ROOT, withTempDir, runCli, runCliJson } from "./helpers.mjs";
+import { REPO_ROOT, withTempDir, withTempDirAsync, withUiServer, runCli, runCliJson } from "./helpers.mjs";
+
+function resourceFiles(dir, relativeDir = "") {
+  return fs.readdirSync(path.join(dir, relativeDir), { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name.startsWith(".") || entry.name.endsWith(".tmp")) return [];
+    const relativePath = path.join(relativeDir, entry.name);
+    if (entry.isDirectory()) return resourceFiles(dir, relativePath);
+    return entry.isFile() ? [relativePath] : [];
+  });
+}
 
 test("install supports dry-run, all targets, idempotency, --force, auto detection, global cursor warning, and standalone execution", () => {
   withTempDir((root) => {
@@ -15,9 +24,7 @@ test("install supports dry-run, all targets, idempotency, --force, auto detectio
     fs.mkdirSync(path.join(tmp3, ".claude"), { recursive: true });
     fs.mkdirSync(tmp4, { recursive: true });
 
-    const resourceNames = fs
-      .readdirSync(path.join(REPO_ROOT, "resources"))
-      .filter((n) => !n.startsWith(".") && !n.endsWith(".tmp") && fs.statSync(path.join(REPO_ROOT, "resources", n)).isFile());
+    const resourceNames = resourceFiles(path.join(REPO_ROOT, "resources"));
     const scriptFiles = ["pm.mjs", ...fs.readdirSync(path.join(REPO_ROOT, "scripts", "lib"))
       .filter((name) => name.endsWith(".mjs"))
       .map((name) => path.join("lib", name))];
@@ -37,11 +44,6 @@ test("install supports dry-run, all targets, idempotency, --force, auto detectio
     assert.deepEqual(inst.created, dry.created);
     for (const filePath of inst.created) {
       assert.equal(fs.existsSync(filePath), true);
-    }
-    for (const rName of resourceNames) {
-      const srcBuf = fs.readFileSync(path.join(REPO_ROOT, "resources", rName));
-      const dstBuf = fs.readFileSync(path.join(tmp1, ".agents", "skills", "slim-pm", "resources", rName));
-      assert.equal(Buffer.compare(srcBuf, dstBuf), 0, `Copied resource ${rName} must match source`);
     }
     const mdc = fs.readFileSync(path.join(tmp1, ".cursor", "rules", "slim-pm.mdc"), "utf8");
     assert.ok(mdc.includes("alwaysApply: false"));
@@ -81,6 +83,13 @@ test("install supports dry-run, all targets, idempotency, --force, auto detectio
           fs.readFileSync(path.join(REPO_ROOT, "scripts", scriptFile))
         );
       }
+      for (const relativePath of resourceNames) {
+        assert.deepEqual(
+          fs.readFileSync(path.join(installedSkill, "resources", relativePath)),
+          fs.readFileSync(path.join(REPO_ROOT, "resources", relativePath)),
+          `${target}: ${relativePath}`
+        );
+      }
       const copiedPm = path.join(installedScripts, "pm.mjs");
       if (process.platform !== "win32") assert.ok(fs.statSync(copiedPm).mode & 0o111);
       const workspace = path.join(tmp4, target);
@@ -88,6 +97,40 @@ test("install supports dry-run, all targets, idempotency, --force, auto detectio
       const options = { cwd: workspace };
       runCli(["init", "--project", "Portable Smoke"], copiedPm, options);
       assert.equal(runCliJson(["next", "--json"], copiedPm, options).next.id, "P1.1");
+    }
+  });
+});
+
+test("installed skills serve nested assets and exclude hidden and temporary resources", async () => {
+  await withTempDirAsync(async (tmp) => {
+    const source = path.join(tmp, "source");
+    const dest = path.join(tmp, "destination");
+    for (const dir of [source, dest]) fs.mkdirSync(dir);
+    runCli(["install", "--target", "agents", "--root", source]);
+    const sourceSkill = path.join(source, ".agents", "skills", "slim-pm");
+    const sourcePm = path.join(sourceSkill, "scripts", "pm.mjs");
+    const fixture = path.join(sourceSkill, "resources", "ui", "js", "nested");
+    fs.mkdirSync(path.join(fixture, ".hidden"), { recursive: true });
+    fs.writeFileSync(path.join(fixture, "fixture.js"), "export const bundled = true;\n");
+    fs.writeFileSync(path.join(fixture, "ignored.tmp"), "ignored\n");
+    fs.writeFileSync(path.join(fixture, ".hidden", "ignored.js"), "ignored\n");
+
+    runCli(["init", "--root", dest]);
+    runCli(["install", "--target", "agents,claude", "--root", dest], sourcePm);
+    for (const target of [".agents", ".claude"]) {
+      const skill = path.join(dest, target, "skills", "slim-pm");
+      const installedFixture = path.join(skill, "resources", "ui", "js", "nested");
+      assert.deepEqual(fs.readdirSync(installedFixture), ["fixture.js"]);
+      await withUiServer(dest, async (baseUrl) => {
+        const asset = await fetch(`${baseUrl}/assets/ui/js/nested/fixture.js`);
+        assert.equal(asset.status, 200);
+        assert.equal(await asset.text(), "export const bundled = true;\n");
+        const html = await (await fetch(`${baseUrl}/`)).text();
+        assert.match(html, /data-csrf="[a-f0-9]+"/);
+        const css = await fetch(`${baseUrl}/assets/ui/styles/tokens.css`);
+        assert.equal(css.status, 200);
+        assert.match(await css.text(), /\[data-theme="dark"\]/);
+      }, path.join(skill, "scripts", "pm.mjs"));
     }
   });
 });

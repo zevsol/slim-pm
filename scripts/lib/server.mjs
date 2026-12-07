@@ -3,13 +3,43 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fail } from "./util.mjs";
-import { RESOURCES_DIR } from "./fs-paths.mjs";
+import { RESOURCES_DIR, pathIsInside } from "./fs-paths.mjs";
 import { checkExpectedVersion, loadData, buildTree, serializeNextPayload } from "./tasks-core.mjs";
 import { listProjectDocs, appendDecision, readSafeProjectDoc } from "./docs.mjs";
 import { saveAndBuild, applySetStatus, applySetNote, applyAddTask, applyEditTask, applyRemoveTask, applySplitTask } from "./tasks-ops.mjs";
 import { installSkill, normalizeInstallRequest } from "./install.mjs";
 
 const MAX_JSON_BYTES = 64 * 1024;
+const UI_ASSET_PREFIX = "/assets/ui/";
+const UI_ASSET_TYPES = {
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".svg": "image/svg+xml; charset=utf-8",
+  ".png": "image/png"
+};
+
+function readUiAsset(rawPath) {
+  const segments = rawPath.slice(UI_ASSET_PREFIX.length).split("/");
+  if (segments.some((part) => !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(part) || part.endsWith("."))) return null;
+
+  const extension = path.extname(segments.at(-1));
+  if (!Object.hasOwn(UI_ASSET_TYPES, extension)) return null;
+
+  try {
+    const assetRoot = path.join(fs.realpathSync(RESOURCES_DIR), "ui");
+    if (path.relative(assetRoot, fs.realpathSync(assetRoot)) !== "") return null;
+    const candidate = path.join(assetRoot, ...segments);
+    if (!pathIsInside(assetRoot, candidate)) return null;
+
+    const realFile = fs.realpathSync(candidate);
+    if (!pathIsInside(assetRoot, realFile) || path.extname(realFile) !== extension) return null;
+    if (!fs.statSync(realFile).isFile()) return null;
+    return { content: fs.readFileSync(realFile), type: UI_ASSET_TYPES[extension] };
+  } catch (err) {
+    if (["ENOENT", "ENOTDIR", "EACCES", "EPERM", "ELOOP"].includes(err.code)) return null;
+    throw err;
+  }
+}
 
 function serializeTreeForApi(data, tree) {
   function mapNode(node) {
@@ -181,6 +211,23 @@ export function startUiServer(paths, port = 4173, allowFallback = false, default
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
       res.end(loadUiHtml(defaultLang, csrfToken));
     },
+    "GET /assets/ui/*": (_req, res, _reqUrl, rawPath) => {
+      if (!rawPath.startsWith(UI_ASSET_PREFIX)) {
+        sendJson(res, 404, { error: "Not found" });
+        return;
+      }
+      const asset = readUiAsset(rawPath);
+      if (!asset) {
+        sendJson(res, 404, { error: "Not found" });
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": asset.type,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff"
+      });
+      res.end(asset.content);
+    },
     "GET /assets/logo": (_req, res) => {
       for (const name of ["logo.png", "logo.svg"]) {
         const logoPath = path.join(RESOURCES_DIR, name);
@@ -329,14 +376,17 @@ export function startUiServer(paths, port = 4173, allowFallback = false, default
   const server = http.createServer(async (req, res) => {
     const addr = server.address();
     const actualPort = typeof addr === "object" && addr && addr.port ? addr.port : currentPort;
-    const reqUrl = new URL(req.url || "/", `http://127.0.0.1:${actualPort}`);
     try {
+      const requestTarget = req.url || "/";
+      const rawPath = requestTarget.split("?", 1)[0];
+      const reqUrl = new URL(requestTarget, `http://127.0.0.1:${actualPort}`);
       if (req.method === "POST" && reqUrl.pathname.startsWith("/api/")) {
         assertSafePostRequest(req, csrfToken, actualPort);
       }
-      const routeKey = `${req.method} ${reqUrl.pathname}`;
+      const isUiAsset = req.method === "GET" && rawPath.startsWith(UI_ASSET_PREFIX);
+      const routeKey = isUiAsset ? "GET /assets/ui/*" : `${req.method} ${reqUrl.pathname}`;
       if (Object.hasOwn(routes, routeKey)) {
-        await routes[routeKey](req, res, reqUrl);
+        await routes[routeKey](req, res, reqUrl, rawPath);
         return;
       }
       sendJson(res, 404, { error: "Not found" });

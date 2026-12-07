@@ -1,0 +1,31 @@
+dialog {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 14px; padding: 18px; width: min(470px, 92vw); box-shadow: var(--shadow-float);
+  overscroll-behavior: contain;
+}
+dialog.wide { width: min(760px, 94vw); max-height: min(88vh, 860px); overflow-y: auto; }
+
+dialog#decisionDialog { padding: 0; overflow: hidden; }
+dialog#decisionDialog form { max-height: min(88vh, 840px); overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
+.cc-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.cc-dialog-head h2 { margin: 0; font-size: 18px; }
+
+dialog::backdrop { background: rgba(11, 28, 48, 0.35); backdrop-filter: blur(3px); }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.modal-selector-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; }
+.modal-choice-list { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; padding: 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-low); }
+.modal-choice { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; color: var(--text); font-size: 12px; cursor: pointer; }
+.modal-choice:hover { background: var(--surface-mid); }
+.modal-choice input { accent-color: var(--primary-bright); }
+.modal-tag-picker { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; padding: 6px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-low); }
+.modal-tag-choice { border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; background: var(--surface); color: var(--text-dim); font: inherit; font-size: 11.5px; cursor: pointer; }
+.modal-tag-choice[aria-pressed="true"] { border-color: var(--primary-bright); background: var(--primary-soft); color: var(--primary); }
+.modal-tag-add { display: flex; gap: 6px; margin-top: 6px; }
+.modal-tag-add .ctrl { flex: 1; }
+.modal-hint { color: var(--text-faint); font-size: 10.5px; margin-top: 4px; }
+
+@media (max-width: 720px) {
+  dialog#decisionDialog form { padding: 14px; }
+  .modal-selector-grid { grid-template-columns: 1fr; }
+  dialog.wide { padding: 14px; }
+}

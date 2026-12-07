@@ -5,6 +5,22 @@ import path from "node:path";
 import vm from "node:vm";
 import { REPO_ROOT } from "./helpers.mjs";
 
+const styleDir = path.join(REPO_ROOT, "resources", "ui", "styles");
+const readStyle = (name) => fs.readFileSync(path.join(styleDir, `${name}.css`), "utf8");
+
+test("ui loads its local stylesheets with theme tokens first", () => {
+  const html = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"), "utf8");
+  const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(styles[0], "/assets/ui/styles/tokens.css");
+  assert.deepEqual([...styles].sort(), fs.readdirSync(styleDir).sort().map((name) => `/assets/ui/styles/${name}`));
+  assert.doesNotMatch(html, /<style\b/i);
+  for (const entry of fs.readdirSync(styleDir)) {
+    const source = fs.readFileSync(path.join(styleDir, entry), "utf8");
+    assert.doesNotMatch(source, /\r/, entry);
+    assert.doesNotMatch(source, /https?:\/\/|\bcdn\b|@import\b|url\(\s*['"]?\/\//i, entry);
+  }
+});
+
 test("ui HTML regression checks for XSS escaping, parent stage Details button, drawer guards, and Markmap isolation", () => {
   const html = fs.readFileSync(path.join(REPO_ROOT, "resources", "ui.html"), "utf8");
   const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
@@ -35,12 +51,11 @@ test("P6.2 UI keeps responsive drawer, toast, filters, contrast, and i18n constr
 
   assert.equal(buffer.includes(Buffer.from([13, 10])), false, "UI HTML must use LF line endings");
   assert.doesNotMatch(html, /https?:\/\/|\bcdn\b/i, "UI must not load external URLs or CDNs");
-  assert.doesNotMatch(html, /(?:window\s*\.\s*)?\b(?:alert|confirm)\s*\(/i, "UI must not use native dialogs");
-  assert.ok(html.includes("@media (max-width: 1399.98px)"));
-  assert.ok(html.includes("body.drawer-open .canvas { padding-right: 26px; }"));
-  assert.ok(html.includes("body.drawer-open .toast { right: 440px; }"));
-  assert.ok(html.includes("top: 120px; bottom: auto; left: 50%; right: auto;"));
-  assert.ok(html.includes("--text-faint: #8296af;"));
+  assert.doesNotMatch(html, /\b(?:alert|confirm|prompt)\s*\(/i, "UI must not use native dialogs");
+  assert.match(readStyle("layout"), /@media \(max-width: 1399\.98px\)\s*\{\s*body\.drawer-open \.canvas \{ padding-right: 26px; \}/);
+  assert.ok(readStyle("components").includes("body.drawer-open .toast { right: 440px; }"));
+  assert.ok(readStyle("components").includes("top: 120px; bottom: auto; left: 50%; right: auto;"));
+  assert.ok(readStyle("tokens").includes("--text-faint: #8296af;"));
   assert.ok(html.includes('const showTaskFilters = currentView !== "docs" && currentView !== "decisions" && !(currentView === "stages" && stageSubMode === "markmap");'));
   assert.ok(html.includes("const hasAdvFilter = hasActiveFilters();"));
   assert.ok(html.includes('mNext: "AI Next Hop"'));
@@ -59,7 +74,7 @@ test("P6.3 UI uses visual task selectors and structured Focus, Decisions, and Ta
   assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "P6.3 inline script must parse cleanly");
 
   assert.equal(buffer.includes(Buffer.from([13, 10])), false, "UI HTML must use LF line endings");
-  assert.ok(html.includes("dialog.wide { width: min(760px, 94vw)"));
+  assert.ok(readStyle("dialogs").includes("dialog.wide { width: min(760px, 94vw)"));
   assert.ok(html.includes("function modalTagPickerMarkup()"));
   assert.ok(html.includes("collectModalTags(document.getElementById(\"modalForm\"))"));
   assert.ok(html.includes("fd.getAll(\"depends\")"));
@@ -114,7 +129,7 @@ test("P9.1 toolbar actions and the new-task form are view-scoped and destination
   assert.ok(scriptMatch, "Expected inline UI script");
   assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "P9.1 inline script must parse cleanly");
   assert.equal(buffer.includes(Buffer.from([13, 10])), false, "UI HTML must use LF line endings");
-  assert.match(html, /html\s*\{[^}]*scrollbar-gutter:\s*stable;/);
+  assert.match(readStyle("layout"), /html\s*\{[^}]*scrollbar-gutter:\s*stable;/);
   assert.ok(html.includes('id="addTaskBtn"'));
   assert.ok(html.includes('addTaskBtn.style.display = currentView === "focus" || currentView === "by-tag" ? "" : "none";'));
   assert.ok(html.includes('addStageBtn.style.display = currentView === "stages" ? "" : "none";'));
@@ -289,12 +304,12 @@ test("P6.4 command center UI stays bilingual, local-only, and LF formatted", () 
   assert.ok(html.includes("function linkedDocOptionsMarkup("));
   assert.ok(html.includes("decisions-layout"));
   assert.ok(html.includes("doc-content"));
-  assert.ok(html.includes("max-width: none;"));
-  assert.ok(html.includes(".by-tag-grid"));
-  assert.ok(html.includes("dec-inspector"));
-  assert.ok(html.includes("backdrop-filter: blur(24px)"));
-  assert.ok(html.includes("overscroll-behavior: contain"));
-  assert.ok(html.includes("body.modal-open { overflow: hidden; }"));
+  assert.match(readStyle("layout"), /\.canvas\s*\{[^}]*max-width: none;/);
+  assert.ok(readStyle("tasks").includes(".by-tag-grid"));
+  assert.ok(readStyle("decisions").includes(".dec-inspector"));
+  assert.ok(readStyle("command-center").includes("backdrop-filter: blur(24px)"));
+  assert.ok(readStyle("dialogs").includes("overscroll-behavior: contain"));
+  assert.ok(readStyle("layout").includes("body.modal-open { overflow: hidden; }"));
   for (const cmd of ["install", "init", "next", "list", "add", "edit", "set", "split", "remove", "build", "ui"]) {
     assert.ok(html.includes(`data-cc-tab="${cmd}"`), `Command Center must include ${cmd} command`);
   }
