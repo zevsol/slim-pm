@@ -20,7 +20,7 @@ jobs:
           node-version: 22
           registry-url: "https://registry.npmjs.org"
       - name: Syntax check
-        run: node --check scripts/pm.mjs
+        run: npm run check
       - name: Run unit & E2E tests
         run: node --test
       - name: Verify tag matches package.json version

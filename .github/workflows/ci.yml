@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - name: Syntax check
-        run: node --check scripts/pm.mjs
+        run: npm run check
       - name: Run unit & E2E tests
         run: node --test
       - name: Verify npm pack whitelist

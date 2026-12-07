@@ -121,3 +121,8 @@
 - **Reason**: 消除并发改 Schema、循环分层、单文档覆盖、老笔记堆积及未经本地审阅自动提交/开 PR 的风险，且不增加 AI 上下文负担。
 - **Linked Task**: `P8.9`, `P8.5`, `P8.4`, `P9.3`, `P9.4`, `P9.7`, `P9.8`, `P9.10`
 - **Approved By**: @zevsol
+
+### DEC-021 | 2026-12-07 | Backend module packaging and verification
+- **Decision**: Keep `scripts/pm.mjs` as the CLI entry and distribute `scripts/` through npm and portable Skill installs. Allow Markmap to use shared L0 helpers and record the one-way same-layer composition edges in the architecture contract.
+- **Reason**: Keep the CLI usable from either distribution and apply the same full-module syntax check locally, in CI, and before publishing.
+- **Linked Task**: `P8.5`

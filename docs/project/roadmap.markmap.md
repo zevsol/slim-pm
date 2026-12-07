@@ -99,7 +99,7 @@ markmap:
   - Doc: `DEC-013`
   - Note: 重构 SKILL.md 单行高触发 description 与 compatibility 字段并同步全量命令；parseSkillMarkdown 支持 YAML 多行折叠；install 提示 .gitignore/--global，init 提示未装 Skill
 
-## 🚧 P8 工程健壮性、通用第三方导入与冷热归档 `#core` `#cli` `#ui` (`4/11`)
+## 🔍 P8 工程健壮性、通用第三方导入与冷热归档 `#core` `#cli` `#ui` (`4/11`)
 - Doc: `DEC-009`
 - ✅ **P8.1** `[P1]` 多 AI 并发写盘防覆盖（乐观并发校验与可选认领人 assignee） `#core` `#cli` `#ui` <!-- markmap: fold -->
   - Doc: `docs/project/notes/p8-1.md`
@@ -113,9 +113,9 @@ markmap:
 - ⬜ **P8.4** `[P1]` 新增冷热双文件归档（tasks.json + archive.json），AI 省上下文且 UI 完整追溯 `#core` `#cli` `#ui` *(after: P8.1, P8.5, P9.12, P9.7, P9.8)* <!-- markmap: fold -->
   - Doc: `docs/project/notes/p8-4.md`
   - Note: archive/unarchive+跨归档依赖满足+UI 已归档折叠区与决策追溯；详见 p8-4.md
-- ⬜ **P8.5** `[P0]` 按职责拆解 scripts/pm.mjs 为多模块 scripts/lib/*.mjs 并确立工程规约 `#refactor` `#core` `#workflow` *(after: P8.9)* <!-- markmap: fold -->
+- 🔍 **P8.5** `[P0]` 按职责拆解 scripts/pm.mjs 为多模块 scripts/lib/*.mjs 并确立工程规约 `#refactor` `#core` `#workflow` *(after: P8.9)* <!-- markmap: fold -->
   - Doc: `docs/project/architecture.md`
-  - Note: 按 L2→L1c→L1b→L1a→L0 无环分层拆分 util/fs-paths/tasks-core/markmap/docs/tasks-ops/import/doctor/install/server/cli（拆分 tasks-core+tasks-ops 防超600行及 tasks↔markmap 循环依赖）；installSkill 递归复制 scripts/；升级 package.json check 与 ci.yml/publish.yml 全模块语法校验；按域拆 test/*.test.mjs 并固化 AGENTS.md 规约；详见 architecture.md §3
+  - Note: 已拆出 11 个无环模块、注册 doctor 检查和 HTTP 路由、递归安装运行时脚本并拆分测试。全模块语法检查移至 tools/，npm 包和两种 Skill 安装均验证排除开发脚本。48 项回归用例通过（另有 1 个 helper 被 Node 计数），pack dry-run、build 和 doctor --strict 通过。
 - ⬜ **P8.6** `[P1]` 修复全局安装、子目录/Worktree 寻址、沙盒 npx 依赖与 Skill 版本号漂移缺陷 `#cli` `#core` `#bug` *(after: P8.5)* <!-- markmap: fold -->
   - Note: resolvePaths 支持向上查找项目根与 Git worktree 回溯主仓；SKILL.md 与 Cursor 规则按全局 slim-pm > 脚本路径 > npx 分级防沙盒 EPERM；内嵌单一版本号防副本卡死 0.1.0；doctor 检测全局与项目双装漂移及 Cursor 全局限制
 - ⬜ **P8.7** `[P0]` 按零构建原生 ESM + CSS 拆分 resources/ui.html 为多模块并确立前端规约 `#refactor` `#ui` `#workflow` *(after: P8.5, P9.1)* <!-- markmap: fold -->
