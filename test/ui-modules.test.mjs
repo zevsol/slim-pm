@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createNavigation } from "../resources/ui/js/actions.js";
 import { createTranslator, messages, statusLabel } from "../resources/ui/js/base/i18n.js";
+import { createSetupCommands } from "../resources/ui/js/commands/setup-commands.js";
 import { createApi } from "../resources/ui/js/model/api.js";
 import { createPreferences } from "../resources/ui/js/model/preferences.js";
 import { createProject, createProjectLoader } from "../resources/ui/js/model/project.js";
@@ -10,10 +12,12 @@ import {
 } from "../resources/ui/js/model/selectors.js";
 import { createSync } from "../resources/ui/js/model/sync.js";
 import { createWorkspace, DEFAULT_FILTERS } from "../resources/ui/js/model/workspace.js";
+import { dependencyPickerMarkup, linkedDocOptionsMarkup } from "../resources/ui/js/modals/task-pickers.js";
 import { createDialogs } from "../resources/ui/js/shared/dialog.js";
 import { createFeedback } from "../resources/ui/js/shared/feedback.js";
 import { renderMarkdownHtml } from "../resources/ui/js/shared/markdown.js";
 import { createFilters } from "../resources/ui/js/filters.js";
+import { createTaskActions } from "../resources/ui/js/task-actions.js";
 import { createMarkmapView } from "../resources/ui/js/views/markmap.js";
 
 test("UI translation keys stay bilingual and lookups follow the active language", () => {
@@ -314,4 +318,130 @@ test("Markmap caches its own file and supports independent invalidation", async 
   await markmap.load();
   assert.equal(loads, 2);
   assert.deepEqual(requests, ["/api/doc?file=roadmap.markmap.md", "/api/doc?file=roadmap.markmap.md"]);
+});
+
+test("document navigation waits for the drawer guard and restores its source on return", async () => {
+  const workspace = createWorkspace();
+  const project = createProject();
+  workspace.setView("focus");
+  let id = "P1.1";
+  let dirty = true;
+  let continuation;
+  const events = [];
+  const drawer = {
+    getState: () => ({ id, dirty }),
+    guard(action) {
+      if (!dirty) return action();
+      continuation = action;
+      return false;
+    },
+    close(force) { assert.equal(force, true); id = null; events.push("close"); },
+    open(taskId) { id = taskId; events.push(["open", taskId]); }
+  };
+  const navigation = createNavigation({
+    workspace, project, getDrawer: () => drawer, getSidebar: () => ({ closeOverlay: () => events.push("overlay") }),
+    projectLoader: { loadDocsMeta: async () => { events.push("docs"); } },
+    highlightDecision: (decisionId) => events.push(["decision", decisionId]),
+    renderAll: () => events.push("render")
+  });
+  assert.equal(navigation.openDocTarget("dec-001"), false);
+  assert.equal(workspace.snapshot().view, "focus");
+  assert.deepEqual(events, []);
+  dirty = false;
+  await continuation();
+  assert.equal(workspace.snapshot().view, "decisions");
+  assert.deepEqual(workspace.snapshot().returnLocation, { view: "focus", taskId: "P1.1" });
+  assert.deepEqual(events.splice(0), ["close", "overlay", ["decision", "dec-001"], "docs", "render"]);
+  navigation.returnToSource();
+  assert.equal(id, "P1.1");
+  assert.equal(workspace.snapshot().view, "focus");
+  assert.equal(workspace.snapshot().returnLocation, null);
+  assert.deepEqual(events, ["overlay", "render", ["open", "P1.1"]]);
+});
+
+test("a successful task write publishes state before its refresh and preserves a dirty draft", async () => {
+  const project = createProject();
+  const events = [];
+  let dirty = true;
+  const task = { id: "P1.1", computedStatus: "todo" };
+  const drawer = {
+    getState: () => ({ id: task.id, dirty }),
+    populate: (id, reset) => events.push(["drawer", id, reset])
+  };
+  const actions = createTaskActions({
+    request: async (endpoint, payload) => {
+      assert.equal(endpoint, "/api/set");
+      assert.deepEqual(payload, { id: task.id, status: "doing" });
+      events.push("write");
+      return { updatedAt: "after" };
+    },
+    project, getDrawer: () => drawer,
+    invalidateMarkmap: () => events.push(["markmap", project.getTaskVersion()]),
+    renderAll: () => events.push("render"),
+    toast: (message) => events.push(message),
+    t: createTranslator(() => "en")
+  });
+  await actions.setStatus(task, "doing");
+  assert.deepEqual(events.splice(0), ["write", ["markmap", "after"], "render", ["drawer", "P1.1", false], "Updated P1.1 → Doing"]);
+  dirty = false;
+  await actions.setStatus(task, "doing");
+  assert.deepEqual(events.splice(0)[3], ["drawer", "P1.1", true]);
+  await actions.setStatusFromMenu(task, "doing");
+  assert.deepEqual(events[3], ["drawer", "P1.1", false]);
+});
+
+test("task pickers omit ancestors and escape document and task names in markup", () => {
+  const parent = { id: "P1", parent: null, isParent: true, children: [] };
+  const child = { id: "P1.1", parent: "P1", title: "Child", children: [] };
+  const dependency = { id: "P1.2", parent: "P1", title: '<img src="test">', children: [] };
+  parent.children.push(child, dependency);
+  const t = createTranslator(() => "en");
+  const picker = dependencyPickerMarkup(child.id, { roots: [parent] }, t);
+  assert.match(picker, /name="depends" value="P1.2"/);
+  assert.match(picker, /&lt;img src=&quot;test&quot;&gt;/);
+  assert.doesNotMatch(picker, /value="(?:P1|P1\.1)"|<img\b/);
+  const docs = linkedDocOptionsMarkup({ files: [{ name: 'a"b.md' }], decisions: [{ id: "DEC-001", title: "<em>Record</em>" }] }, t);
+  assert.match(docs, /value="a&quot;b.md"/);
+  assert.match(docs, /DEC-001 · &lt;em&gt;Record&lt;\/em&gt;/);
+});
+
+test("install apply requires a fresh preview after changing the requested options", async () => {
+  const elements = new Map();
+  const byId = (id) => {
+    if (!elements.has(id)) elements.set(id, Object.assign(new EventTarget(), { value: "", checked: false }));
+    return elements.get(id);
+  };
+  const agents = Object.assign(new EventTarget(), { value: "agents", checked: true });
+  const cursor = Object.assign(new EventTarget(), { value: "cursor", checked: false });
+  const scope = Object.assign(new EventTarget(), { value: "project" });
+  const force = byId("ccForce");
+  const calls = [];
+  const controls = createSetupCommands({
+    document: {
+      getElementById: byId,
+      querySelector: (selector) => selector.includes("ccScope") ? scope : cursor,
+      querySelectorAll: (selector) => selector.endsWith(":checked") ? [agents] : [scope, agents, cursor, force]
+    },
+    request: async (endpoint, payload, options) => {
+      calls.push({ endpoint, payload, options });
+      return { previewId: "preview", scope: "project", created: [], updated: [], skipped: [], warnings: [] };
+    },
+    setCommandCenterError: () => {}, t: createTranslator(() => "en")
+  });
+  controls.mount();
+  await byId("ccInstallPreview").onclick();
+  assert.equal(byId("ccInstallApply").disabled, false);
+  force.checked = true;
+  force.dispatchEvent(new Event("change"));
+  assert.equal(byId("ccInstallApply").disabled, true);
+  await byId("ccInstallApply").onclick();
+  assert.equal(calls.length, 1);
+  await byId("ccInstallPreview").onclick();
+  await byId("ccInstallApply").onclick();
+  assert.deepEqual(calls[0].options, { mutates: false });
+  assert.deepEqual(calls[2], {
+    endpoint: "/api/install/apply",
+    payload: { targets: ["agents"], global: false, force: true, previewId: "preview" },
+    options: undefined
+  });
 });

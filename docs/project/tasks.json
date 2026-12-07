@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-07T21:06:35.779+08:00",
+  "updatedAt": "2026-12-07T21:17:45.103+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -914,8 +914,8 @@
       "id": "P8.7.20",
       "parent": "P8.7",
       "title": "迁移 Decisions 和 Docs 阅读器",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出 Docs 和 Decisions 阅读器。隔离 Edge 桌面与窄屏对照通过，包括关联任务、Markdown 和返回来源。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",
@@ -936,8 +936,8 @@
       "id": "P8.7.21",
       "parent": "P8.7",
       "title": "迁移 Drawer 表单、标签和清单",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出 Drawer 字段、标签和子任务清单。隔离 Edge 对照通过字段保存与编辑回显。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",
@@ -958,8 +958,8 @@
       "id": "P8.7.22",
       "parent": "P8.7",
       "title": "迁移 Drawer 生命周期及脏编辑守卫",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出 Drawer 生命周期与未保存守卫。隔离 Edge 对照通过取消和保存后继续。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",
@@ -980,8 +980,8 @@
       "id": "P8.7.23",
       "parent": "P8.7",
       "title": "迁移任务弹窗、表单和选择器",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出任务表单和依赖、标签、文档选择器。隔离 Edge 通过首焦点及依赖选择，转义和祖先排除单测通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",
@@ -1002,8 +1002,8 @@
       "id": "P8.7.24",
       "parent": "P8.7",
       "title": "迁移独立决策弹窗预览和追加",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "独立决策 Dialog 及预览状态。隔离 Edge 对照通过字段变化使预览失效、追加和高亮。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",
@@ -1024,8 +1024,8 @@
       "id": "P8.7.25",
       "parent": "P8.7",
       "title": "迁移命令面板和任务写入命令",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出命令面板及任务写入命令。隔离 Edge 通过面板选择和标签，任务写入协调测试通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",
@@ -1046,8 +1046,8 @@
       "id": "P8.7.26",
       "parent": "P8.7",
       "title": "迁移查询命令与 AI 提示",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出 List 和 Next。隔离 Edge 通过命令筛选导航、结果和 review 优先提示。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",
@@ -1068,8 +1068,8 @@
       "id": "P8.7.27",
       "parent": "P8.7",
       "title": "迁移安装、构建及 CLI 指引",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出 Install、Build、Init 和 UI 指引。安装预览与应用在隔离 Edge 和单测通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",
@@ -1090,8 +1090,8 @@
       "id": "P8.7.28",
       "parent": "P8.7",
       "title": "迁出 Drawer 与三个 Dialog 的静态模板",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出 Drawer 及三个 Dialog 模板。与原标记逐一一致，隔离 Edge 通过单实例、焦点与滚动锁。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",
@@ -1112,8 +1112,8 @@
       "id": "P8.7.29",
       "parent": "P8.7",
       "title": "装配导航与写入后的跨组件动作",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出跨组件导航与任务写入协调。通过导航守卫、活动编辑保留单测及浏览器对照。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.8",

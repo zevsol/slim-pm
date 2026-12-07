@@ -6,9 +6,13 @@ import { hasActiveFilters } from "./model/selectors.js";
 export function createFilters({ document, viewport, workspace, t, renderAll, setStatusFromMenu }) {
   let statusMenuTaskId = null;
 
-  function resetSearchInput() {
+  function setSearchInput(value) {
     const input = document.getElementById("searchInput");
-    if (input) input.value = "";
+    if (input) input.value = value;
+  }
+
+  function resetSearchInput() {
+    setSearchInput("");
   }
 
   function clearFilters() {
@@ -170,6 +174,6 @@ export function createFilters({ document, viewport, workspace, t, renderAll, set
   }
 
   return {
-    mount, renderPills, resetSearchInput, closeFilterPopover, closeStatusMenu, toggleStatusMenu, closeOnOutsideClick
+    mount, renderPills, setSearchInput, resetSearchInput, closeFilterPopover, closeStatusMenu, toggleStatusMenu, closeOnOutsideClick
   };
 }
