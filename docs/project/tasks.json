@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-07T20:51:55.891+08:00",
+  "updatedAt": "2026-12-07T21:02:26.298+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -710,8 +710,8 @@
       "id": "P8.7.8",
       "parent": "P8.7",
       "title": "抽离配对字典、图标、常量和转义",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出双语词条、图标、常量与转义。EN/ZH 各 224 条与现有 UI 逐项一致。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -727,8 +727,8 @@
       "id": "P8.7.9",
       "parent": "P8.7",
       "title": "抽离任务与文档 API 请求契约",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "独立 API 客户端保留 CSRF、文件级版本、预览和 409 回调。请求契约测试通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -744,8 +744,8 @@
       "id": "P8.7.10",
       "parent": "P8.7",
       "title": "分离项目快照和工作区状态",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "项目快照、加载器与工作区状态分离。初始化、默认文档和筛选隔离测试通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -761,8 +761,8 @@
       "id": "P8.7.11",
       "parent": "P8.7",
       "title": "迁移树、筛选与视图派生",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出树、搜索、标签、Focus 数量和指标派生。选择器用例及 Edge 对照通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -778,8 +778,8 @@
       "id": "P8.7.12",
       "parent": "P8.7",
       "title": "迁移主题、语言与折叠偏好",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出主题、语言与项目级折叠偏好。存储兼容用例及 Edge 对照通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -795,8 +795,8 @@
       "id": "P8.7.13",
       "parent": "P8.7",
       "title": "迁移同步、暂存及写入代次",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出轮询、暂存和写入代次。脏抽屉、外部快照和写入竞态测试通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -812,8 +812,8 @@
       "id": "P8.7.14",
       "parent": "P8.7",
       "title": "抽离安全 DOM 和 Markdown",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出 DOM 选择器辅助和安全 Markdown。格式与 HTML 转义测试通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -829,8 +829,8 @@
       "id": "P8.7.15",
       "parent": "P8.7",
       "title": "抽离 Feedback 和 Dialog 生命周期",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "集中提示、剪贴板和 Dialog 生命周期。滚动锁与本地化同步提示测试通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -846,8 +846,8 @@
       "id": "P8.7.16",
       "parent": "P8.7",
       "title": "迁移共享任务行与动作回调",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "共享任务行通过回调提交动作并保留安全渲染。Edge 视图对照通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -863,8 +863,8 @@
       "id": "P8.7.17",
       "parent": "P8.7",
       "title": "迁移壳层、Sidebar、筛选与指标",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出壳层、Sidebar、筛选及指标。桌面和窄屏 Edge 视图与筛选对照通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -880,8 +880,8 @@
       "id": "P8.7.18",
       "parent": "P8.7",
       "title": "迁移 Stages、阶段卡及 Markmap",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出 Stages、阶段卡与独立 Markmap 缓存。Compact、Markmap 与缓存用例通过。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
@@ -897,8 +897,8 @@
       "id": "P8.7.19",
       "parent": "P8.7",
       "title": "迁移 Focus 和 By Tag",
-      "status": "todo",
-      "note": "",
+      "status": "review",
+      "note": "迁出 Focus 与 By Tag，复用任务行。Edge 对照覆盖评审勾选及标签筛选。",
       "priority": "P0",
       "dependsOn": [
         "P8.7.1",
