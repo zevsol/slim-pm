@@ -115,7 +115,7 @@ function runNode(args) {
 
 function main() {
   if (!vm.SourceTextModule) {
-    runNode(["--experimental-vm-modules", checkFile]);
+    runNode(["--experimental-vm-modules", "--no-warnings", checkFile]);
     return;
   }
 

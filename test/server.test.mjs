@@ -38,7 +38,13 @@ test("UI static route serves only local allowlisted resources with the expected 
     fs.writeFileSync(path.join(assets, "private.txt"), "not a UI asset\n");
     fs.writeFileSync(path.join(resources, "outside.js"), "outside UI root\n");
     const linkType = process.platform === "win32" ? "junction" : "dir";
-    fs.symlinkSync(resources, path.join(assets, "outside"), linkType);
+    let dirSymlink = true;
+    try {
+      fs.symlinkSync(resources, path.join(assets, "outside"), linkType);
+    } catch (err) {
+      if (process.platform !== "win32" || err.code !== "EPERM") throw err;
+      dirSymlink = false;
+    }
 
     let fileSymlink = true;
     try {
@@ -75,12 +81,13 @@ test("UI static route serves only local allowlisted resources with the expected 
 
       const deniedPaths = [
         "/assets/ui/", "/assets/ui/js", "/assets/ui/fake.css", "/assets/ui/missing.js",
-        "/assets/ui/private.txt", "/assets/ui/outside/outside.js",
+        "/assets/ui/private.txt",
         "/assets/ui/../outside.js", "/assets/ui/%2e%2e/outside.js",
         "/assets/ui/..%2foutside.js", "/assets/ui/..%5coutside.js",
         "/assets/ui/%252e%252e/outside.js", "/assets/ui/..\\outside.js",
         "/assets/ui/js/nested/probe.js%00", "/assets/ui/js//nested/probe.js"
       ];
+      if (dirSymlink) deniedPaths.push("/assets/ui/outside/outside.js");
       if (fileSymlink) deniedPaths.push("/assets/ui/escape.js", "/assets/ui/alias.js");
       for (const requestPath of deniedPaths) {
         assert.equal(await requestRawPath(baseUrl, requestPath), 404, requestPath);

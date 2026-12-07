@@ -92,17 +92,20 @@ Strict one-way layering **L2 → L1c → L1b → L1a → L0**; no cycles; each m
 
 ## 4. Frontend Modules (P8.7 → P9.12 → P9.x)
 
-- P8.7 is a zero-behavior split (`resources/ui/js/**`, `resources/ui/styles/**`); P9.12 then replaces visual
-  tokens + shell (3-zone sidebar) **without** touching view logic; every P9.x after that edits one view module.
+- P8.7 is a zero-behavior split (`resources/ui.html` shell + `resources/ui/styles/*.css` + `resources/ui/js/**`);
+  **L4** (`app.js`, `actions.js`, `task-actions.js`) → **L3** (shell, views, drawer/modals/command-center) → **L2** (`shared/*`) → **L1** (`model/*`) → **L0** (`base/*`), enforced with component-owned templates & cycle/size gates in `tools/check.mjs` (`DEC-022`).
+- Styles load in cascade order: `styles/{tokens,layout,components,tasks,decisions,docs,drawer,dialogs,command-center}.css`.
+- P9.12 replaces visual tokens + shell (3-zone sidebar) **without** touching view logic; later P9.x tasks edit isolated modules.
 
 | Module | First owner | Later edits |
 |---|---|---|
-| `styles/tokens.css`, `layout.css`, `sidebar.js` | P8.7 | P9.12 (rewrite) |
-| `feedback.js` (toast, button states) | P8.7 | P9.9 → consumed by all later P9.x |
-| `drawer.js`, `modals.js` | P8.7 | P9.4 → P9.6, P9.7 |
-| `views/{stages,focus,by-tag}.js`, `metrics.js` | P8.7 | P9.10, P9.8, P9.7, P8.4 |
+| `styles/{tokens,layout}.css`, `shell.js`, `sidebar.js` | P8.7 | P9.12 (rewrite) |
+| `shared/feedback.js` (toast, sync/pending states) | P8.7 | P9.9 → consumed by all later P9.x |
+| `drawer.js`, `drawer/*`, `modals.js`, `modals/*` | P8.7 | P9.4 → P9.6, P9.7 |
+| `views/{stages,stage-card,markmap,focus,by-tag}.js`, `metrics.js`, `filters.js` | P8.7 | P9.10, P9.8, P9.7, P8.4 |
 | `views/decisions.js`, `views/docs.js` | P8.7 | P9.2, P9.3 |
-| `command-center.js` | P8.7 | P9.5 |
+| `command-center.js`, `commands/*` | P8.7 | P9.5 |
+| `base/*`, `model/*`, `shared/*`, `app.js`, `actions.js`, `task-actions.js` | P8.7 | extended per P9.x / P8.4 |
 | `views/agent-env.js` (new) | P9.13 | — |
 | `views/waves.js` (new) | P9.14 | — |
 
