@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-05T22:00:57.939+08:00",
+  "updatedAt": "2026-12-07T16:17:22.078+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -571,7 +571,8 @@
       ],
       "dependsOn": [
         "P8.9"
-      ]
+      ],
+      "doc": "docs/project/architecture.md"
     },
     {
       "id": "P8.6",
@@ -627,15 +628,15 @@
       "id": "P8.9",
       "parent": "P8",
       "title": "紧急：全局架构、Schema 契约与全量需求总审视（由高能力模型执笔）",
-      "status": "todo",
-      "note": "作为所有未开工任务的唯一前置总闸：统一 tasks.json v2 Schema(归档/软删/时间戳)、前后端模块边界、Stitch 全站视觉底座、全球+国产 Agent 注册表与脱敏契约及最终执行序；详见 p8-9.md",
+      "status": "review",
+      "note": "交付 architecture.md 契约：裁决 5 处 Schema 冲突(ID 永不复用/软删不阻归档/依赖软删阻塞/时间戳事件/双 updatedAt)、后端分层与前端落点、16 生态注册表复核、执行波次；DEC-020；doctor 与 48/48 测试通过",
       "priority": "P0",
       "tags": [
         "architecture",
         "core",
         "workflow"
       ],
-      "doc": "docs/project/notes/p8-9.md"
+      "doc": "docs/project/architecture.md"
     },
     {
       "id": "P8.10",
@@ -796,7 +797,8 @@
       "priority": "P1",
       "dependsOn": [
         "P9.4",
-        "P9.9"
+        "P9.9",
+        "P9.8"
       ],
       "tags": [
         "core",

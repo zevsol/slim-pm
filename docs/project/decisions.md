@@ -115,3 +115,8 @@
 - **Reason**: 提前消除多任务并行改写 Schema 与旧壳返工风险，把 `slim-pm` 首版打磨为「项目管理 + Doc Guard + Agent 上下文透视 + 拓扑编排」的零依赖完整闭环。
 - **Linked Task**: `P8.9`, `P8.10`, `P8.11`, `P9.12`, `P9.13`, `P9.14`
 - **Approved By**: @zevsol
+
+### DEC-020 | 2026-12-07 | 架构契约文档、任务 ID 永不复用与 Schema 链式落地
+- **Decision**: 新增 `docs/project/architecture.md`（<= 150 行）作为跨任务约束契约，note 只写执行细节且冲突时以契约为准；任务 ID 永不复用（分配器扫描热/冷文件与文件级 `purgedIds[]`）；依赖软删任务视为未满足，`isArchivable` 忽略软删叶子，节点 `updatedAt` 仅作展示；Schema 改动按 `P9.8 → P9.7 → P8.4` 串行落地，`doctor` 改为检查项注册表以支持并行任务。
+- **Reason**: 消除 P8.4/P9.7/P9.8 之间的 5 处契约冲突与 `decisions.md` 历史 ID 被复用风险，让 P8.5 之后的并行波次互不踩踏。
+- **Linked Task**: `P8.9`, `P8.5`, `P8.4`, `P9.7`, `P9.8`

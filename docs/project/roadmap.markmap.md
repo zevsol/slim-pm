@@ -99,7 +99,7 @@ markmap:
   - Doc: `DEC-013`
   - Note: 重构 SKILL.md 单行高触发 description 与 compatibility 字段并同步全量命令；parseSkillMarkdown 支持 YAML 多行折叠；install 提示 .gitignore/--global，init 提示未装 Skill
 
-## 🚧 P8 工程健壮性、通用第三方导入与冷热归档 `#core` `#cli` `#ui` (`3/11`)
+## 🔍 P8 工程健壮性、通用第三方导入与冷热归档 `#core` `#cli` `#ui` (`3/11`)
 - Doc: `DEC-009`
 - ✅ **P8.1** `[P1]` 多 AI 并发写盘防覆盖（乐观并发校验与可选认领人 assignee） `#core` `#cli` `#ui` <!-- markmap: fold -->
   - Doc: `docs/project/notes/p8-1.md`
@@ -114,6 +114,7 @@ markmap:
   - Doc: `docs/project/notes/p8-4.md`
   - Note: archive/unarchive+跨归档依赖满足+UI 已归档折叠区与决策追溯；详见 p8-4.md
 - ⬜ **P8.5** `[P0]` 按职责拆解 scripts/pm.mjs 为多模块 scripts/lib/*.mjs 并确立工程规约 `#refactor` `#core` `#workflow` *(after: P8.9)* <!-- markmap: fold -->
+  - Doc: `docs/project/architecture.md`
   - Note: 按 L0/L1/L2 单向分层拆分 fs-paths/tasks/import/docs/doctor/install/server；installSkill 改为递归复制 scripts/；升级语法检查与按域拆 test/*.test.mjs，并在 AGENTS.md 固化行数与分层规约
 - ⬜ **P8.6** `[P1]` 修复全局安装、子目录/Worktree 寻址、沙盒 npx 依赖与 Skill 版本号漂移缺陷 `#cli` `#core` `#bug` *(after: P8.5)* <!-- markmap: fold -->
   - Note: resolvePaths 支持向上查找项目根与 Git worktree 回溯主仓；SKILL.md 与 Cursor 规则按全局 slim-pm > 脚本路径 > npx 分级防沙盒 EPERM；内嵌单一版本号防副本卡死 0.1.0；doctor 检测全局与项目双装漂移及 Cursor 全局限制
@@ -122,9 +123,9 @@ markmap:
   - Note: 将 ~5000 行 ui.html 拆为纯骨架 + resources/ui/styles/*.css + resources/ui/js/*.js；server.mjs 安全托管 /assets/ui/*；install.mjs 递归复制 resources/；扩展前端语法检查、迁移 UI 测试并在 AGENTS.md 固化前端模块规约；详见 p8-7.md
 - ⬜ **P8.8** `[P1]` 内置任务密度与轻量模板规约（SKILL.md 编写口诀 + resources/note.template.md + doctor 超长 note 告警） `#cli` `#docs` `#workflow` *(after: P8.5)* <!-- markmap: fold -->
   - Note: 在 SKILL.md 补充 ~10 行任务粒度/字段密度/4段 note 口诀（省 Token）；工具包新增 resources/note.template.md（不污染用户目录）并支持按需生成绑定 notes/<id>.md；doctor 对超长 tasks.json note 字段给出温和告警；单测覆盖模板生成与 doctor 校验
-- ⬜ **P8.9** `[P0]` 紧急：全局架构、Schema 契约与全量需求总审视（由高能力模型执笔） `#architecture` `#core` `#workflow` <!-- markmap: fold -->
-  - Doc: `docs/project/notes/p8-9.md`
-  - Note: 作为所有未开工任务的唯一前置总闸：统一 tasks.json v2 Schema(归档/软删/时间戳)、前后端模块边界、Stitch 全站视觉底座、全球+国产 Agent 注册表与脱敏契约及最终执行序；详见 p8-9.md
+- 🔍 **P8.9** `[P0]` 紧急：全局架构、Schema 契约与全量需求总审视（由高能力模型执笔） `#architecture` `#core` `#workflow` <!-- markmap: fold -->
+  - Doc: `docs/project/architecture.md`
+  - Note: 交付 architecture.md 契约：裁决 5 处 Schema 冲突(ID 永不复用/软删不阻归档/依赖软删阻塞/时间戳事件/双 updatedAt)、后端分层与前端落点、16 生态注册表复核、执行波次；DEC-020；doctor 与 48/48 测试通过
 - ⬜ **P8.10** `[P0]` 后端 Agent 生效环境扫描引擎（全球+国产主流声明式注册表）、脱敏 API、agents CLI 与 doctor 联动 `#core` `#cli` `#security` `#agent-env` *(after: P8.5, P8.6)* <!-- markmap: fold -->
   - Doc: `docs/project/notes/p8-10.md`
   - Note: 声明式注册表覆盖全球+国产13大主流官方配置；默认合并项目+全局且支持仅项目内；realpath 软链去重与覆盖/禁用解析；100%只读强制脱敏 /api/agent-env、agents CLI 与 doctor 联动；详见 p8-10.md
@@ -152,7 +153,7 @@ markmap:
 - ⬜ **P9.6** `[P1]` 重设计「批量拆分任务」结构化弹窗与属性继承（替代空白多行文本框） `#ui` `#ux` `#core` *(after: P9.4)* <!-- markmap: fold -->
   - Doc: `docs/project/notes/p9-6.md`
   - Note: 逐行结构化编辑+实时编号预览+粘贴清单解析+可选继承标签与优先级+不足2条禁用防呆+脏抽屉保护；详见 p9-6.md
-- ⬜ **P9.7** `[P1]` 物理删除升级为独立逻辑删除（deletedAt 软删 + 列表留痕样式 + 冻结只读明细与恢复） `#core` `#cli` `#ui` `#ux` *(after: P9.4, P9.9)* <!-- markmap: fold -->
+- ⬜ **P9.7** `[P1]` 物理删除升级为独立逻辑删除（deletedAt 软删 + 列表留痕样式 + 冻结只读明细与恢复） `#core` `#cli` `#ui` `#ux` *(after: P9.4, P9.9, P9.8)* <!-- markmap: fold -->
   - Doc: `docs/project/notes/p9-7.md`
   - Note: 独立 deletedAt/deletedReason/deletedByParent 与 dropped 分离；原位删除线留痕+冻结只读明细+恢复/彻底删除(--purge)+撤销 Toast；详见 p9-7.md
 - ⬜ **P9.8** `[P1]` 新增任务级时间戳（createdAt/updatedAt）与 UI 外部变更提示刷新及 NEW 新增高亮 `#core` `#ui` `#ux` *(after: P8.5, P9.1, P9.9)* <!-- markmap: fold -->

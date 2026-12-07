@@ -7,7 +7,7 @@
 - **Goal**: Zero-dependency, local-first project management + Doc Guard for AI Coding Agents.
 - **Distribution**: Dual-mode repo — standard Agent Skill (`SKILL.md` + `scripts/pm.mjs` + `resources/`) and zero-dep npm CLI (`npx slim-pm` or `npx github:zevsol/slim-pm`).
 - **Tech Stack**: Node.js >= 18 ESM, built-in stdlib only (`node:fs`, `node:http`, `node:path`, `node:url`, `node:os`, `node:test`).
-- **Current Stage**: `P6` done; ready for `P7` (公开文档重塑、推广素材与首版发布).
+- **Current Stage**: `P1`–`P6` done; `P8`/`P9` (engineering, agent-env, UI redesign) in progress, gated by `P8.9`; `P7` release follows (`DEC-019`).
 
 ## 2. Stage Acceptance Gates (Real Verification Required)
 
@@ -42,4 +42,5 @@
 ## 5. Entry Points
 
 - [decisions.md](decisions.md): Append-only ADR log.
+- [architecture.md](architecture.md): Binding cross-task contract (schema, lifecycle, modules, waves; <= 150 lines).
 - [tasks.json](tasks.json) / [roadmap.markmap.md](roadmap.markmap.md): Single task source of truth & auto-generated Markmap.
