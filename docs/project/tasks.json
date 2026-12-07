@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-07T20:45:44.805+08:00",
+  "updatedAt": "2026-12-07T20:51:55.891+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -626,8 +626,8 @@
       "id": "P8.7.1",
       "parent": "P8.7",
       "title": "固化现有页面基线与浏览器场景",
-      "status": "doing",
-      "note": "",
+      "status": "done",
+      "note": "使用同一临时项目对照迁移前后页面。隔离 Edge 在桌面和窄屏通过五视图、双语双主题、脏抽屉及命令对话框场景。",
       "priority": "P0",
       "dependsOn": [
         "P8.5",
@@ -638,7 +638,7 @@
       "id": "P8.7.2",
       "parent": "P8.7",
       "title": "扩展路由表并接入安全资源读取",
-      "status": "review",
+      "status": "done",
       "note": "静态资源路由已通过实际 HTTP、MIME、缓存与边界检查。",
       "priority": "P0",
       "dependsOn": [
@@ -650,7 +650,7 @@
       "id": "P8.7.3",
       "parent": "P8.7",
       "title": "覆盖静态路由边界、MIME 和链接逃逸",
-      "status": "review",
+      "status": "done",
       "note": "拒绝非法路径、未授权扩展和链接逃逸，Windows junction 场景已通过。",
       "priority": "P0",
       "dependsOn": [
@@ -662,7 +662,7 @@
       "id": "P8.7.4",
       "parent": "P8.7",
       "title": "递归枚举和复制资源",
-      "status": "review",
+      "status": "done",
       "note": "递归复制常规资源文件，保留预览、跳过和 force 更新语义。安装测试已通过。",
       "priority": "P0",
       "dependsOn": [
@@ -674,7 +674,7 @@
       "id": "P8.7.5",
       "parent": "P8.7",
       "title": "验证安装预览、复制与完整性",
-      "status": "review",
+      "status": "done",
       "note": "Agents/Claude 安装副本可启动并读取嵌套资源，npm 打包白名单已检查。",
       "priority": "P0",
       "dependsOn": [
@@ -686,8 +686,8 @@
       "id": "P8.7.6",
       "parent": "P8.7",
       "title": "外置 CSS 并核对原级联",
-      "status": "doing",
-      "note": "",
+      "status": "done",
+      "note": "9 个样式表保留 366 条规则。隔离 Edge 对照通过桌面和窄屏画布偏移、主题样式与对话框样式。",
       "priority": "P0",
       "dependsOn": [
         "P8.5",
@@ -698,7 +698,7 @@
       "id": "P8.7.7",
       "parent": "P8.7",
       "title": "接入语法、依赖图、分层与行数门禁",
-      "status": "review",
+      "status": "done",
       "note": "语法、相对导入、分层、零环和行数门禁已通过 3 项专项测试。",
       "priority": "P0",
       "dependsOn": [
