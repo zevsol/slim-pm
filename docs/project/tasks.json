@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-07T17:05:59.998+08:00",
+  "updatedAt": "2026-12-07T17:17:18.253+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -562,7 +562,7 @@
       "parent": "P8",
       "title": "按职责拆解 scripts/pm.mjs 为多模块 scripts/lib/*.mjs 并确立工程规约",
       "status": "todo",
-      "note": "按 L0/L1/L2 单向分层拆分 fs-paths/tasks/import/docs/doctor/install/server；installSkill 改为递归复制 scripts/；升级语法检查与按域拆 test/*.test.mjs，并在 AGENTS.md 固化行数与分层规约",
+      "note": "按 L2→L1c→L1b→L1a→L0 无环分层拆分 util/fs-paths/tasks-core/markmap/docs/tasks-ops/import/doctor/install/server/cli（拆分 tasks-core+tasks-ops 防超600行及 tasks↔markmap 循环依赖）；installSkill 递归复制 scripts/；升级 package.json check 与 ci.yml/publish.yml 全模块语法校验；按域拆 test/*.test.mjs 并固化 AGENTS.md 规约；详见 architecture.md §3",
       "priority": "P0",
       "tags": [
         "refactor",
