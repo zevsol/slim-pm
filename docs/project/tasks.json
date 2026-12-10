@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-07T21:34:27.447+08:00",
+  "updatedAt": "2026-12-10T17:12:48.644+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -397,7 +397,7 @@
       "parent": "P7",
       "title": "整理对外公开文档与施工残留，按第一人称用户视角重写中英文 README",
       "status": "todo",
-      "note": "第一人称重写中英 README；补全跨工具一行安装矩阵与适用边界；发包前标注 github fallback 防 404；同步 skills/slim-pm/ 结构与 doctor/import/archive/review 命令；清理历史 notes 积压（保留本地 docs/*.html）",
+      "note": "第一人称重写中英 README；补全跨工具一行安装矩阵与适用边界；发包前标注 github fallback 防 404；同步 skills/slim-pm/ 结构与 doctor/import/archive/review 命令；清理历史 notes 积压（保留本地 docs/*.html）；[补充验收] 普通用户 Quickstart 明确说明 init 新增文件、install 写入目标 Agent 配置目录及 --global 用户级安装用法",
       "priority": "P1",
       "tags": [
         "docs"
@@ -443,7 +443,8 @@
         "P7.4",
         "P7.5",
         "P7.6",
-        "P11"
+        "P11",
+        "P7.7"
       ],
       "tags": [
         "release"
@@ -499,6 +500,29 @@
       "tags": [
         "docs",
         "growth",
+        "release"
+      ]
+    },
+    {
+      "id": "P7.7",
+      "parent": "P7",
+      "title": "发版前全量整体审视（UI 侧 + 逻辑侧 + 整体一致性）（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根：在 P8/P9 与文档打包收口后、P7.3 正式发版前执行全局把关，覆盖 UI 交互视觉一致性、核心逻辑/边界/安全回归、命令中心与文档同步的整体验收。",
+      "priority": "P0",
+      "dependsOn": [
+        "P8",
+        "P9",
+        "P7.1",
+        "P7.2",
+        "P7.4",
+        "P7.5",
+        "P7.6"
+      ],
+      "tags": [
+        "review",
+        "ui",
+        "core",
         "release"
       ]
     },
@@ -1235,7 +1259,7 @@
       "parent": "P8",
       "title": "内置任务密度与轻量模板规约（SKILL.md 编写口诀 + resources/note.template.md + doctor 超长 note 告警）",
       "status": "todo",
-      "note": "在 SKILL.md 补充 ~10 行任务粒度/字段密度/4段 note 口诀（省 Token）；工具包新增 resources/note.template.md（不污染用户目录）并支持按需生成绑定 notes/<id>.md；doctor 对超长 tasks.json note 字段给出温和告警；单测覆盖模板生成与 doctor 校验",
+      "note": "在 SKILL.md 补充 ~10 行任务粒度/字段密度/4段 note 口诀（省 Token）；工具包新增 resources/note.template.md（不污染用户目录）并支持按需生成绑定 notes/<id>.md；doctor 对超长 tasks.json note 字段给出温和告警；单测覆盖模板生成与 doctor 校验；[补充开放范围] 纳入 AI Plan 与 slim-pm Task 边界、防微步骤碎片/空 note 刷屏及远期任务低密度防作废口诀（待做到时细化）",
       "priority": "P1",
       "dependsOn": [
         "P8.5"
@@ -1295,6 +1319,88 @@
         "workflow"
       ],
       "doc": "docs/project/notes/p8-11.md"
+    },
+    {
+      "id": "P8.12",
+      "parent": "P8",
+      "title": "Task 写入过程介入边界设计（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根：探讨人类手写、AI 调 CLI、第三方 import 写入任务时 slim-pm 是否参与及介入深度（仅事后诊断 / 写入时温和引导 / 强校验拦截），做到时再细化。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "core",
+        "cli",
+        "ui",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P8.13",
+      "parent": "P8",
+      "title": "文档体系横向归类与 notes/<id>.md 升级设计（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根：横向梳理 overview/architecture/decisions/tasks.json/notes 职责边界，探讨 notes/<id>.md 是否升级为单任务执行工作包以承接局部施工清单，做到时再细化。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "docs",
+        "core",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P8.14",
+      "parent": "P8",
+      "title": "任务健康诊断与架构/需求变更波及防作废机制（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根：探讨两层能力——1) 任务健康诊断（过粗/碎片化/缺验收）；2) 架构、决策或前置任务变更后识别受波及下游旧任务并提醒复核，防止按旧方案盲写，做到时再细化。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "core",
+        "cli",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P8.15",
+      "parent": "P8",
+      "title": "doctor 诊断后的修复与纠偏能力设计（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根：在只读 doctor 体检基础上探讨配套解决能力边界（安全自动修复 vs CLI/命令中心引导式修复及防误改护栏），做到时再细化。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5",
+        "P8.14"
+      ],
+      "tags": [
+        "core",
+        "cli",
+        "ux"
+      ]
+    },
+    {
+      "id": "P8.16",
+      "parent": "P8",
+      "title": "pm.mjs next 调度计算引擎升级设计（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根：超越简单排序，探讨关键路径/解锁权重、多 Agent 并发施工父区避让、子任务聚合及任务就绪度/变更复核信号的综合调度计算模型，做到时再细化。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.11"
+      ],
+      "tags": [
+        "core",
+        "cli",
+        "workflow"
+      ]
     },
     {
       "id": "P9",
@@ -1380,7 +1486,7 @@
       "parent": "P9",
       "title": "命令中心瘦身提纯并接入 doctor，补齐聚焦队列阻塞分组与快捷键规整",
       "status": "todo",
-      "note": "精简命令中心冗余手打表单并接入 doctor 体检；快捷键规整为 Ctrl+K 开命令中心与 / 聚焦搜索；聚焦队列动态展示阻塞组，阶段树补全部展开/折叠并明确 Markmap 源码文案",
+      "note": "精简命令中心冗余手打表单并接入 doctor 体检；快捷键规整为 Ctrl+K 开命令中心与 / 聚焦搜索；聚焦队列动态展示阻塞组，阶段树补全部展开/折叠并明确 Markmap 源码文案；[补充开放范围] 命令中心同步承接后续新增核心能力（如 doctor 诊断/修复入口与新 CLI 动作），避免落后于功能演进",
       "priority": "P2",
       "dependsOn": [
         "P9.1",
@@ -1539,7 +1645,7 @@
       "parent": "P9",
       "title": "Web UI 计划编排升级：拓扑执行波次（Wave）视角与可视化批量依赖调整",
       "status": "todo",
-      "note": "可视化展示 Wave 0..N 拓扑执行波次与关键路径、抢跑告警，支持多选批量改依赖与前置插入防环预览；详见 p9-14.md",
+      "note": "可视化展示 Wave 0..N 拓扑执行波次与关键路径、抢跑告警，支持多选批量改依赖与前置插入防环预览；详见 p9-14.md；[补充开放范围] 纳入由所有 Task 推导的全局关系树/影响图（层级+依赖+架构变更波及高亮）及任务密度/诊断状态可视化交互",
       "priority": "P1",
       "dependsOn": [
         "P9.12",
@@ -1552,6 +1658,21 @@
         "workflow"
       ],
       "doc": "docs/project/notes/p9-14.md"
+    },
+    {
+      "id": "P9.15",
+      "parent": "P9",
+      "title": "Web UI 多层嵌套子任务折叠/隐藏与视距控制（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根：解决单层及多层嵌套子任务无法隐藏导致刷屏问题，探讨任意层级折叠、聚合进度摘要、深层钻取及 Focus 队列按父级聚合交互，做到时再细化。",
+      "priority": "P1",
+      "dependsOn": [
+        "P9.12"
+      ],
+      "tags": [
+        "ui",
+        "ux"
+      ]
     },
     {
       "id": "P10",
@@ -1594,6 +1715,22 @@
       "tags": [
         "architecture",
         "docs",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P10.3",
+      "parent": "P10",
+      "title": "tasks.json 单文件承载极限与存储/分层对象模型演进（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根（v1.0 后评估，不阻塞发版）：评估中大型项目与多 Agent 并发下 tasks.json 的体积与写冲突上限，探讨存储拆分（分片/工作包）及构想/交付/施工分层模型。",
+      "priority": "P2",
+      "dependsOn": [
+        "P7.3"
+      ],
+      "tags": [
+        "architecture",
+        "core",
         "workflow"
       ]
     },
