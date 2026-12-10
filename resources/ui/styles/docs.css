@@ -1,0 +1,18 @@
+.doc-shell {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: var(--shadow-card); overflow: hidden;
+}
+.doc-tabs {
+  padding: 10px 14px; background: var(--surface-low); border-bottom: 1px solid var(--border);
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+}
+.doc-content { padding: 20px 24px; line-height: 1.65; overflow-x: auto; }
+.doc-content h1, .doc-content h2, .doc-content h3 { margin: 16px 0 8px; letter-spacing: -0.01em; }
+.doc-content h1:first-child { margin-top: 0; }
+.doc-content pre { background: var(--surface-low); border: 1px solid var(--border); padding: 12px; border-radius: 9px; overflow-x: auto; font-size: 12px; }
+.doc-content code { background: var(--surface-low); padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+.doc-content pre code { background: transparent; padding: 0; }
+.doc-content blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--primary-bright); background: var(--surface-low); border-radius: 0 8px 8px 0; color: var(--text-dim); }
+.doc-content table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 12.5px; }
+.doc-content th, .doc-content td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+.doc-content th { background: var(--surface-low); }

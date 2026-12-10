@@ -163,18 +163,8 @@ export async function installSkill(paths, flags) {
   }
 
   const skillRaw = fs.readFileSync(skillSrcPath, "utf8");
-  const scriptEntries = readScriptEntries(scriptsDir);
-  const resourceEntries = [];
-  if (fs.existsSync(RESOURCES_DIR)) {
-    const names = fs.readdirSync(RESOURCES_DIR).sort();
-    for (const name of names) {
-      if (name.startsWith(".") || name.endsWith(".tmp")) continue;
-      const fullPath = path.join(RESOURCES_DIR, name);
-      if (fs.statSync(fullPath).isFile()) {
-        resourceEntries.push({ name, fullPath, content: fs.readFileSync(fullPath) });
-      }
-    }
-  }
+  const scriptEntries = readManagedEntries(scriptsDir);
+  const resourceEntries = fs.existsSync(RESOURCES_DIR) ? readManagedEntries(RESOURCES_DIR) : [];
 
   const isGlobal = Boolean(flags.global);
   const force = Boolean(flags.force);
@@ -249,7 +239,7 @@ export async function installSkill(paths, flags) {
   return summary;
 }
 
-function readScriptEntries(dir, relativeDir = "") {
+function readManagedEntries(dir, relativeDir = "") {
   const files = [];
   const entries = fs.readdirSync(dir, { withFileTypes: true })
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
@@ -258,7 +248,7 @@ function readScriptEntries(dir, relativeDir = "") {
     const name = path.join(relativeDir, entry.name);
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      files.push(...readScriptEntries(fullPath, name));
+      files.push(...readManagedEntries(fullPath, name));
     } else if (entry.isFile()) {
       files.push({ name, fullPath, content: fs.readFileSync(fullPath) });
     }

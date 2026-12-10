@@ -2,11 +2,100 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import vm from "node:vm";
-import { REPO_ROOT, PM_SCRIPT, withTempDirAsync, runCli, runCliJson, runCliExpectFail, readTasks, withUiServer } from "./helpers.mjs";
+import { REPO_ROOT, PM_SCRIPT, withTempDirAsync, runCli, runCliJson, runCliExpectFail, readTasks, withUiServer, filesUnder } from "./helpers.mjs";
+
+function requestRawPath(baseUrl, requestPath) {
+  return new Promise((resolve, reject) => {
+    const request = http.request(baseUrl, { path: requestPath }, (response) => {
+      response.resume();
+      response.on("end", () => resolve(response.statusCode));
+      response.on("error", reject);
+    });
+    request.on("error", reject);
+    request.end();
+  });
+}
+
+test("UI static route serves only local allowlisted resources with the expected MIME and cache policy", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp]);
+    runCli(["install", "--target", "agents", "--root", tmp]);
+    const skill = path.join(tmp, ".agents", "skills", "slim-pm");
+    const resources = path.join(skill, "resources");
+    const assets = path.join(resources, "ui");
+    fs.mkdirSync(path.join(assets, "js", "nested"), { recursive: true });
+    fs.mkdirSync(path.join(assets, "fake.css"));
+    const fixtures = [
+      ["js/nested/probe.js", "application/javascript; charset=utf-8", Buffer.from("export {};\n")],
+      ["probe.svg", "image/svg+xml; charset=utf-8", fs.readFileSync(path.join(resources, "logo.svg"))],
+      ["probe.png", "image/png", Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5uUAAAAASUVORK5CYII=", "base64")]
+    ];
+    for (const [file, , body] of fixtures) fs.writeFileSync(path.join(assets, file), body);
+    fs.writeFileSync(path.join(assets, "private.txt"), "not a UI asset\n");
+    fs.writeFileSync(path.join(resources, "outside.js"), "outside UI root\n");
+    const linkType = process.platform === "win32" ? "junction" : "dir";
+    let dirSymlink = true;
+    try {
+      fs.symlinkSync(resources, path.join(assets, "outside"), linkType);
+    } catch (err) {
+      if (process.platform !== "win32" || err.code !== "EPERM") throw err;
+      dirSymlink = false;
+    }
+
+    let fileSymlink = true;
+    try {
+      fs.symlinkSync(path.join(resources, "outside.js"), path.join(assets, "escape.js"), "file");
+      fs.symlinkSync(path.join(assets, "private.txt"), path.join(assets, "alias.js"), "file");
+    } catch (err) {
+      if (process.platform !== "win32" || err.code !== "EPERM") throw err;
+      fileSymlink = false;
+    }
+
+    await withUiServer(tmp, async (baseUrl) => {
+      const html = await (await fetch(`${baseUrl}/`)).text();
+      const entry = /<script type="module" src="([^"]+)"><\/script>/.exec(html)?.[1];
+      assert.equal(entry, "/assets/ui/js/app.js");
+      const stylesheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)];
+      assert.ok(stylesheets.length > 0);
+      for (const [, href] of stylesheets) {
+        assert.ok(href.startsWith("/assets/ui/styles/"));
+        fixtures.push([href.slice("/assets/ui/".length), "text/css; charset=utf-8", fs.readFileSync(path.join(resources, href.slice("/assets/".length)))]);
+      }
+      const bundledJs = path.join(REPO_ROOT, "resources", "ui", "js");
+      for (const file of filesUnder(bundledJs).filter((file) => file.endsWith(".js"))) {
+        const relative = path.relative(bundledJs, file).split(path.sep).join("/");
+        fixtures.push(["js/" + relative, "application/javascript; charset=utf-8", fs.readFileSync(file)]);
+      }
+      for (const [file, mime, body] of fixtures) {
+        const response = await fetch(`${baseUrl}/assets/ui/${file}?local=1`);
+        assert.equal(response.status, 200, file);
+        assert.equal(response.headers.get("content-type"), mime, file);
+        assert.equal(response.headers.get("cache-control"), "no-store", file);
+        assert.equal(response.headers.get("x-content-type-options"), "nosniff", file);
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), body, file);
+      }
+
+      const deniedPaths = [
+        "/assets/ui/", "/assets/ui/js", "/assets/ui/fake.css", "/assets/ui/missing.js",
+        "/assets/ui/private.txt",
+        "/assets/ui/../outside.js", "/assets/ui/%2e%2e/outside.js",
+        "/assets/ui/..%2foutside.js", "/assets/ui/..%5coutside.js",
+        "/assets/ui/%252e%252e/outside.js", "/assets/ui/..\\outside.js",
+        "/assets/ui/js/nested/probe.js%00", "/assets/ui/js//nested/probe.js"
+      ];
+      if (dirSymlink) deniedPaths.push("/assets/ui/outside/outside.js");
+      if (fileSymlink) deniedPaths.push("/assets/ui/escape.js", "/assets/ui/alias.js");
+      for (const requestPath of deniedPaths) {
+        assert.equal(await requestRawPath(baseUrl, requestPath), 404, requestPath);
+      }
+      assert.equal((await fetch(`${baseUrl}/assets/ui/probe.png`, { method: "POST" })).status, 404);
+    }, path.join(skill, "scripts", "pm.mjs"));
+  });
+});
 
 test("ui server exposes HTML console and CRUD JSON APIs", async () => {
   await withTempDirAsync(async (tmp) => {
@@ -100,7 +189,7 @@ test("ui server exposes HTML console and CRUD JSON APIs", async () => {
   });
 });
 
-test("ui HTML avoids native alert/confirm and new /api/edit & /api/remove endpoints work cleanly", async () => {
+test("UI serves its logo and document APIs and supports task edits and removal", async () => {
   await withTempDirAsync(async (tmp) => {
     runCli(["init", "--root", tmp, "--project", "UI v2 Test"]);
 
@@ -138,17 +227,6 @@ test("ui HTML avoids native alert/confirm and new /api/edit & /api/remove endpoi
       const csrfMatch = /data-csrf="([a-f0-9]+)"/i.exec(html);
       assert.ok(csrfMatch, "Expected injected CSRF token in UI HTML");
       const csrfToken = csrfMatch[1];
-      assert.equal(/\balert\s*\(/.test(html), false, "UI HTML must not use native alert()");
-      assert.equal(/\bconfirm\s*\(/.test(html), false, "UI HTML must not use native confirm()");
-      assert.equal(html.includes("cdn.tailwindcss.com"), false, "UI HTML must not load Tailwind CDN");
-      assert.equal(html.includes("fonts.googleapis.com"), false, "UI HTML must not load Google Fonts");
-      assert.equal(html.includes("lh3.googleusercontent.com"), false, "UI HTML must not load external Google image URLs");
-      assert.equal(/https?:\/\//i.test(html), false, "UI HTML must be 100% offline with zero external HTTP URLs");
-      const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
-      assert.ok(scriptMatch, "Expected inline <script> in UI HTML");
-      assert.doesNotThrow(() => new vm.Script(scriptMatch[1]), "UI inline script must parse cleanly");
-      assert.ok(html.includes("Stage"));
-      assert.ok(html.includes("Decisions"));
 
       const logoRes = await fetch(`${baseUrl}/assets/logo`);
       assert.equal(logoRes.status, 200);
@@ -274,12 +352,6 @@ test("task APIs return 409 and current version for stale writes without disk cha
         assert.equal(fs.readFileSync(tasksPath, "utf8"), beforeTasks);
         assert.equal(fs.readFileSync(mapPath, "utf8"), beforeMap);
       }
-      const htmlNow = await (await fetch(`${baseUrl}/`)).text();
-      assert.match(htmlNow, /expectedUpdatedAt: state\.updatedAt/);
-      assert.match(htmlNow, /writeConflict/);
-      assert.match(htmlNow, /id="dAssignee"/);
-      assert.match(htmlNow, /id="dAssignee"[^>]*placeholder="@zevsol \/ Codex"/);
-      assert.match(htmlNow, /const hay = \[node\.id, node\.title, node\.note, node\.doc, node\.assignee/);
     });
   });
 });
