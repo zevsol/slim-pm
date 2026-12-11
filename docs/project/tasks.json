@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-11T21:20:35.415+08:00",
+  "updatedAt": "2026-12-11T21:33:18.134+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1424,8 +1424,8 @@
       "id": "P8.17",
       "parent": "P8",
       "title": "修复数据兼容校验、init 幂等/模板转义与原子写盘边界缺陷（version 校验 / init 零脏写 / tmp 清理）",
-      "status": "todo",
-      "note": "来源：生命周期审查 M1/M2/M5 与 LCA-09/10：1) validateData() 补充 data.version 校验（拒绝 version > 1 防未来高版本被旧版静默破坏）；2) 修复 init 不带 --force 跳过已有文件时仍调用 saveAndBuild 脏写 updatedAt（并评估 build 无变更是否跳过重写）；3) 修复 initProject renderVars 项目名含引号/反斜杠/$ 破坏 JSON；4) writeFileAtomic 失败清理 .tmp 并加固 Windows 并发重命名健壮性；补全单测。",
+      "status": "done",
+      "note": "用户批准完成；v1 Schema 校验、init/build 零脏写、模板转义、Windows 原子替换与 .tmp 清理已通过全套验收。",
       "priority": "P1",
       "dependsOn": [
         "P8.5"

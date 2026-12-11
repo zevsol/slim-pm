@@ -2,6 +2,13 @@ import fs from "node:fs";
 import { VALID_STATUSES, VALID_PRIORITIES, PRIO_RANK, normalizeTags, doctorCheck } from "./util.mjs";
 
 export const EXPECTED_VERSION = Symbol("expectedVersion");
+export const TASKS_SCHEMA_VERSION = 1;
+
+export function rejectFutureSchemaVersion(data) {
+  if (typeof data?.version === "number" && data.version > TASKS_SCHEMA_VERSION) {
+    throw new Error(`Unsupported tasks.json schema version ${data.version}. Upgrade slim-pm before using this file.`);
+  }
+}
 
 export function checkExpectedVersion(data, expected) {
   if (expected === undefined) return;
@@ -35,8 +42,12 @@ export function inspectTasks(paths) {
 }
 
 export function validateData(data) {
+  rejectFutureSchemaVersion(data);
   if (!data || typeof data !== "object" || !Array.isArray(data.tasks)) {
     throw new Error("Invalid tasks.json format: expected { tasks: [] }.");
+  }
+  if (data.version !== undefined && data.version !== TASKS_SCHEMA_VERSION) {
+    throw new Error(`Invalid tasks.json schema version: expected ${TASKS_SCHEMA_VERSION}.`);
   }
   const byId = new Map();
   for (const task of data.tasks) {

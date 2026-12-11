@@ -89,6 +89,99 @@ test("init creates project skeleton, replaces placeholders, and respects --force
   });
 });
 
+test("init and build preserve existing task bytes and revisions while repairing derived files", () => {
+  withTempDir((tmp) => {
+    const rootArgs = ["--root", tmp];
+    const projectDir = path.join(tmp, "docs", "project");
+    const paths = ["tasks.json", "overview.md", "decisions.md", "roadmap.markmap.md"]
+      .map((name) => path.join(projectDir, name));
+    const [tasksPath, , decisionsPath, markmapPath] = paths;
+    runCli(["init", ...rootArgs]);
+    // Use an earlier mtime so a quick rewrite cannot pass due to timestamp resolution.
+    for (const file of paths) fs.utimesSync(file, 1_700_000_000, 1_700_000_000);
+    const snapshot = (file) => [fs.readFileSync(file, "utf8"), fs.statSync(file).mtimeMs];
+    const before = paths.map(snapshot);
+
+    runCli(["init", ...rootArgs]);
+    assert.deepEqual(paths.map(snapshot), before);
+
+    fs.unlinkSync(decisionsPath);
+    fs.unlinkSync(markmapPath);
+    assert.match(runCli(["init", ...rootArgs]), /created: 1, kept: 2/);
+    assert.equal(fs.existsSync(decisionsPath), true);
+    assert.equal(fs.readFileSync(markmapPath, "utf8"), before[3][0]);
+
+    fs.writeFileSync(markmapPath, "stale\n");
+    runCli(["init", ...rootArgs]);
+    assert.equal(fs.readFileSync(markmapPath, "utf8"), before[3][0]);
+    assert.deepEqual(snapshot(tasksPath), before[0]);
+
+    fs.utimesSync(markmapPath, 1_700_000_000, 1_700_000_000);
+    const syncedMarkmap = snapshot(markmapPath);
+    runCli(["build", ...rootArgs]);
+    assert.deepEqual(snapshot(tasksPath), before[0]);
+    assert.deepEqual(snapshot(markmapPath), syncedMarkmap);
+
+    fs.unlinkSync(markmapPath);
+    runCli(["build", ...rootArgs]);
+    assert.equal(fs.readFileSync(markmapPath, "utf8"), before[3][0]);
+    assert.deepEqual(snapshot(tasksPath), before[0]);
+
+    fs.writeFileSync(markmapPath, "stale\n");
+    runCli(["build", ...rootArgs]);
+    assert.equal(fs.readFileSync(markmapPath, "utf8"), before[3][0]);
+    assert.deepEqual(snapshot(tasksPath), before[0]);
+  });
+});
+
+test("init preserves quotes, backslashes, replacement tokens and placeholders in a project name", () => {
+  withTempDir((tmp) => {
+    const name = 'Demo "quoted" \\ $& $$ {{PROJECT}} {{UPDATED_AT}} {{DATE}}';
+    runCli(["init", "--root", tmp, "--project", name]);
+    assert.equal(readTasks(tmp).project, name);
+    const decisions = fs.readFileSync(path.join(tmp, "docs", "project", "decisions.md"), "utf8");
+    assert.match(decisions, /### DEC-001 \| \d{4}-\d{2}-\d{2} \|/);
+  });
+});
+
+test("schema validation preserves legacy data and guards newer ledgers against writes", () => {
+  withTempDir((tmp) => {
+    const rootArgs = ["--root", tmp];
+    const projectDir = path.join(tmp, "docs", "project");
+    const tasksPath = path.join(projectDir, "tasks.json");
+    runCli(["init", ...rootArgs]);
+    const data = readTasks(tmp);
+    assert.equal(data.version, 1);
+
+    delete data.version;
+    data.futureOptionalField = { keep: true };
+    writeTasks(tmp, data);
+    runCli(["set", "P1.1", "doing", ...rootArgs]);
+    const legacy = readTasks(tmp);
+    assert.equal(Object.hasOwn(legacy, "version"), false);
+    assert.deepEqual(legacy.futureOptionalField, data.futureOptionalField);
+
+    for (const version of [null, 0, -1, 0.5, "1"]) {
+      writeTasks(tmp, { ...legacy, version });
+      assert.match(runCliExpectFail(["list", ...rootArgs]), /Invalid tasks.json schema version/);
+    }
+
+    writeTasks(tmp, { ...legacy, version: 2 });
+    const files = fs.readdirSync(projectDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile()).map((entry) => path.join(projectDir, entry.name));
+    const contents = () => files.map((file) => fs.readFileSync(file, "utf8"));
+    const before = contents();
+    for (const args of [["list"], ["build"], ["set", "P1.1", "done"], ["init"], ["init", "--force"]]) {
+      assert.match(runCliExpectFail([...args, ...rootArgs]), /Unsupported tasks.json schema version 2/);
+      assert.deepEqual(contents(), before);
+    }
+
+    fs.writeFileSync(tasksPath, "{ broken JSON");
+    runCli(["init", "--force", ...rootArgs]);
+    assert.equal(readTasks(tmp).version, 1);
+  });
+});
+
 test("add auto-increments IDs, converts leaf parent, and supports metadata flags", () => {
   withTempDir((tmp) => {
     runCli(["init", "--root", tmp, "--project", "Add Test"]);
