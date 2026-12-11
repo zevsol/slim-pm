@@ -131,3 +131,8 @@
 - **Decision**: The Web UI uses a single native ESM entry and local CSS, with one-way frontend layers and component-owned templates. Project data, navigation and drafts each have an owner. The entry wires named actions across components. Check static imports, dependency cycles and module size in `npm run check`.
 - **Reason**: Preserve existing interactions and portable installation while giving the P9 tasks independent shell, view and component boundaries.
 - **Linked Task**: `P8.7`
+
+### DEC-023 | 2026-12-10 | Task schema compatibility and local writes
+- **Decision**: Keep schema v1 and accept versionless ledgers. Reject newer schemas before writes. Preserve existing `tasks.json` and `updatedAt` on ordinary `init` and `build`, writing `roadmap.markmap.md` only when missing or stale.
+- **Reason**: Avoid dirty diffs and spurious optimistic-lock conflicts from read/sync commands. Use same-directory atomic replacement with bounded Windows retries for individual files and retain the existing `updatedAt` conflict check.
+- **Linked Task**: `P8.17`

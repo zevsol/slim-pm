@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-10T17:12:48.644+08:00",
+  "updatedAt": "2026-12-11T18:35:26.833+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1400,6 +1400,22 @@
         "core",
         "cli",
         "workflow"
+      ]
+    },
+    {
+      "id": "P8.17",
+      "parent": "P8",
+      "title": "修复数据兼容校验、init 幂等/模板转义与原子写盘边界缺陷（version 校验 / init 零脏写 / tmp 清理）",
+      "status": "done",
+      "note": "用户批准完成；v1 Schema 校验、init/build 零脏写、模板转义、Windows 原子替换与 .tmp 清理已通过全套验收。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "core",
+        "cli",
+        "bug"
       ]
     },
     {

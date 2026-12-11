@@ -3,7 +3,7 @@ import path from "node:path";
 import { VALID_STATUSES, STATUS_META, fail, normalizePriority, parseFlags } from "./util.mjs";
 import { getPackageVersion, resolvePaths } from "./fs-paths.mjs";
 import { checkExpectedVersion, loadData, buildTree, getReadyLeaves, serializeNextPayload } from "./tasks-core.mjs";
-import { initProject, saveAndBuild, applySetStatus, applyAddTask, applyEditTask, applyRemoveTask, applySplitTask } from "./tasks-ops.mjs";
+import { initProject, buildMarkmap, applySetStatus, applyAddTask, applyEditTask, applyRemoveTask, applySplitTask } from "./tasks-ops.mjs";
 import { detectImportFormat, parseMarkdownImport, parseJsonImport, applyImportTasks } from "./import.mjs";
 import { runDoctor, printDoctorReport } from "./doctor.mjs";
 import { installSkill } from "./install.mjs";
@@ -158,7 +158,7 @@ export async function main() {
 
     if (cmd === "build") {
       const data = loadData(paths);
-      const tree = saveAndBuild(paths, data);
+      const tree = buildMarkmap(paths, data);
       console.log(`[slim-pm] Built ${path.relative(paths.rootDir, paths.markmapPath)} (${tree.projectDone}/${tree.projectTotal} done)`);
       return;
     }
