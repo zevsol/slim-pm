@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { VALID_STATUSES, nowLocalIso, normalizeAssignee, todayDate, normalizePriority, normalizeDepends, normalizeTags, normalizeDoc } from "./util.mjs";
 import { RESOURCES_DIR, writeFileAtomic } from "./fs-paths.mjs";
-import { EXPECTED_VERSION, loadData, validateData, buildTree, nextChildId, insertAfterSubtree } from "./tasks-core.mjs";
+import { EXPECTED_VERSION, TASKS_SCHEMA_VERSION, rejectFutureSchemaVersion, loadData, validateData, buildTree, nextChildId, insertAfterSubtree } from "./tasks-core.mjs";
 import { renderMarkmap } from "./markmap.mjs";
 
 function loadTemplate(name, fallback) {
@@ -13,14 +13,27 @@ function loadTemplate(name, fallback) {
   return fallback;
 }
 
+function readExistingTasksForInit(paths, force) {
+  if (!fs.existsSync(paths.tasksPath)) return null;
+  if (!force) return loadData(paths);
+
+  const raw = fs.readFileSync(paths.tasksPath, "utf8");
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return null;
+  }
+  rejectFutureSchemaVersion(data);
+  return data;
+}
+
 export function initProject(paths, flags) {
   const projectName = String(flags.project || path.basename(paths.rootDir) || "My Project").trim();
   const force = Boolean(flags.force);
-  const now = nowLocalIso();
+  const existingTasks = readExistingTasksForInit(paths, force);
   const date = todayDate();
-
-  fs.mkdirSync(paths.projectDir, { recursive: true });
-  fs.mkdirSync(paths.notesDir, { recursive: true });
 
   const overviewTpl = loadTemplate(
     "overview.template.md",
@@ -34,7 +47,7 @@ export function initProject(paths, flags) {
     "tasks.template.json",
     JSON.stringify(
       {
-        version: 1,
+        version: TASKS_SCHEMA_VERSION,
         project: "{{PROJECT}}",
         updatedAt: "{{UPDATED_AT}}",
         tasks: [
@@ -48,19 +61,25 @@ export function initProject(paths, flags) {
     ) + "\n"
   );
 
-  const renderVars = (text) =>
-    text
-      .replace(/\{\{PROJECT\}\}/g, projectName)
-      .replace(/\{\{UPDATED_AT\}\}/g, now)
-      .replace(/\{\{DATE\}\}/g, date);
+  const vars = { PROJECT: projectName, DATE: date };
+  const renderMarkdown = (text) => text.replace(/\{\{(PROJECT|DATE)\}\}/g, (_, key) => vars[key]);
+  const keepTasks = !force && existingTasks !== null;
+  const data = keepTasks ? existingTasks : {
+    ...JSON.parse(tasksTpl),
+    project: projectName,
+    updatedAt: nowLocalIso(existingTasks?.updatedAt)
+  };
+  if (!keepTasks) validateData(data);
+  const tree = buildTree(data);
+  const markmapMd = renderMarkmap(data);
 
   const created = [];
   const skipped = [];
+  fs.mkdirSync(paths.notesDir, { recursive: true });
 
   for (const [target, raw] of [
-    [paths.overviewPath, renderVars(overviewTpl)],
-    [paths.decisionsPath, renderVars(decisionsTpl)],
-    [paths.tasksPath, renderVars(tasksTpl)]
+    [paths.overviewPath, renderMarkdown(overviewTpl)],
+    [paths.decisionsPath, renderMarkdown(decisionsTpl)]
   ]) {
     if (fs.existsSync(target) && !force) {
       skipped.push(path.relative(paths.rootDir, target));
@@ -70,9 +89,30 @@ export function initProject(paths, flags) {
     }
   }
 
-  const data = loadData(paths);
-  const tree = saveAndBuild(paths, data);
+  const relativeTasksPath = path.relative(paths.rootDir, paths.tasksPath);
+  if (keepTasks) {
+    skipped.push(relativeTasksPath);
+  } else {
+    writeFileAtomic(paths.tasksPath, JSON.stringify(data, null, 2) + "\n");
+    created.push(relativeTasksPath);
+  }
+
+  writeMarkmapIfChanged(paths.markmapPath, markmapMd);
   return { created, skipped, tree };
+}
+
+function writeMarkmapIfChanged(markmapPath, markmapMd) {
+  if (!fs.existsSync(markmapPath) || fs.readFileSync(markmapPath, "utf8") !== markmapMd) {
+    writeFileAtomic(markmapPath, markmapMd);
+  }
+}
+
+export function buildMarkmap(paths, data) {
+  validateData(data);
+  const tree = buildTree(data);
+  const markmapMd = renderMarkmap(data);
+  writeMarkmapIfChanged(paths.markmapPath, markmapMd);
+  return tree;
 }
 
 export function saveAndBuild(paths, data) {

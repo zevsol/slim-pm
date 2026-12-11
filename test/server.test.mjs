@@ -177,6 +177,7 @@ test("ui server exposes HTML console and CRUD JSON APIs", async () => {
 
       const buildRes = await post("/api/build", {});
       assert.equal(buildRes.status, 200);
+      assert.equal(buildRes.body.updatedAt, splitRes.body.updatedAt);
 
       const badRes = await post("/api/set", { id: "P99", status: "done" });
       assert.equal(badRes.status, 400);

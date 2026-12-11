@@ -6,7 +6,7 @@ import { fail } from "./util.mjs";
 import { RESOURCES_DIR, pathIsInside } from "./fs-paths.mjs";
 import { checkExpectedVersion, loadData, buildTree, serializeNextPayload } from "./tasks-core.mjs";
 import { listProjectDocs, appendDecision, readSafeProjectDoc } from "./docs.mjs";
-import { saveAndBuild, applySetStatus, applySetNote, applyAddTask, applyEditTask, applyRemoveTask, applySplitTask } from "./tasks-ops.mjs";
+import { buildMarkmap, applySetStatus, applySetNote, applyAddTask, applyEditTask, applyRemoveTask, applySplitTask } from "./tasks-ops.mjs";
 import { installSkill, normalizeInstallRequest } from "./install.mjs";
 
 const MAX_JSON_BYTES = 64 * 1024;
@@ -308,7 +308,7 @@ export function startUiServer(paths, port = 4173, allowFallback = false, default
     },
     "POST /api/build": (_req, res) => {
       const data = loadData(paths);
-      sendJson(res, 200, serializeTreeForApi(data, saveAndBuild(paths, data)));
+      sendJson(res, 200, serializeTreeForApi(data, buildMarkmap(paths, data)));
     },
     "POST /api/set": async (req, res) => {
       const body = await readJsonBody(req);
