@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-11T21:33:18.134+08:00",
+  "updatedAt": "2026-12-12T08:23:20.401+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -2137,7 +2137,7 @@
       "parent": "P13",
       "title": "slim-pm 产品需求、项目工作模型、对象解耦与能力边界研究（开放存根）",
       "status": "blocked",
-      "note": "待拍板开放研究存根（非已批准施工任务；status=blocked 仅用于当前模型限制下临时防止进入 next --json 被调度误执行，并非真实技术阻塞，也不代表认可 blocked 为开放研究事项的最终状态设计）。统合范围：1) 此前讨论的 Task Model、Task Governance、Task Intelligence 与 Agent Skill Ecosystem（Task Model Audit 报告留存会话未入仓，暂不重查）；2) 真实用户需求与 11 类软件开发工作活动（User Journey / Use Cases / Capability Map / Product Boundary）；3) 项目管理对象（Goal/Idea/Discussion/Requirement/Research/Architecture/Decision/Change/Finding/Task/Evidence）及对象本体/工作/成果/关系解耦（非仅 dependsOn，含变更波及分析与持久化 vs AI 按需推断）；4) Task 定义、分类、粒度、组织与开放事项/正式施工解耦；5) Skill / CLI / Web UI / 项目文档 / Runtime 能力载体分工与真实场景验证；6) 建议研究路径：真实用户需求→工作活动→项目管理对象及关系→产品能力地图与边界→Task 模型与治理→多载体实现设计→真实场景验证。关联现有任务（原样保留不改动）：P7.5, P8.8, P8.12, P8.13, P8.14, P8.15, P8.16, P8.20-P8.26, P9.14, P9.15, P10.3, P11.6。全部开放问题保留，不做任何产品、架构、Task 模型或 Skill 提前决策。",
+      "note": "待拍板开放研究存根（非已批准施工任务；status=blocked 仅用于当前模型限制下临时防止进入 next --json 被调度误执行，并非真实技术阻塞，也不代表认可 blocked 为开放研究事项的最终状态设计）。统合范围：1) 此前讨论的 Task Model、Task Governance、Task Intelligence 与 Agent Skill Ecosystem（Task Model Audit 报告留存会话未入仓，暂不重查）；2) 真实用户需求与 11 类软件开发工作活动（User Journey / Use Cases / Capability Map / Product Boundary）；3) 项目管理对象（Goal/Idea/Discussion/Requirement/Research/Architecture/Decision/Change/Finding/Task/Evidence）及对象本体/工作/成果/关系解耦（非仅 dependsOn，含变更波及分析与持久化 vs AI 按需推断）；4) Task 定义、分类、粒度、组织与开放事项/正式施工解耦；5) Skill / CLI / Web UI / 项目文档 / Runtime 能力载体分工与真实场景验证；6) UI/UX 产品级研究（不提前确定页面或功能设计）：信息架构、用户工作台、项目对象展示、关系与变更影响可视化、项目健康、人机协作、授权审查及认知负担；7) 建议研究路径：真实用户需求→工作活动→项目管理对象及关系→产品能力地图与边界→Task 模型与治理→多载体实现设计→真实场景验证。关联现有任务（原样保留不改动）：P7.5, P8.8, P8.12, P8.13, P8.14, P8.15, P8.16, P8.20-P8.26, P9.14, P9.15, P10.3, P11.6。全部开放问题保留，不做任何产品、架构、Task 模型、UI/UX 或 Skill 提前决策。",
       "tags": [
         "research",
         "product",

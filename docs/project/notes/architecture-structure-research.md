@@ -2,7 +2,7 @@
 
 > **报告性质**：只读架构调查与方案对比研究（非已批准实施规范，未修改任何源码、配置、任务或 Git 状态）
 > **基线日期**：2026-12-11
-> **工作区基线**：`d:\Workspace\Lab\slim-pm`（当前分支 `main`，含未入库本地工作树 `.worktrees/p8-17/`、本地原型 `docs/{decisions,foucs,tag}.html` 及 `.qoder/settings.local.json`）
+> **工作区基线**：仓库根目录（当前分支 `main`，存在本地忽略的工作树与设计原型等未入库文件）
 
 ---
 
@@ -28,7 +28,7 @@
 4. **有哪些不同的架构组织方式？**
    本报告提出 4 种实质不同的候选方案：**方案 A（根目录扁平加固型）**、**方案 B（`skills/slim-pm/` 单一便携运行时收口型）**、**方案 C（经典 Node.js `bin/` + `src/` + `web/` + `templates/` 应用分层型）**、**方案 D（核心域与多分发载体解耦型）**。
 5. **长期维护成本与迁移风险**：
-   短期最大的迁移风险并非技术难度，而是**时机冲突**——当前 `P8`/`P9` 多条波次任务（`P9.12`、`P8.6`、`P8.10`、`P8.11`、`P8.4`）均密集编辑 `scripts/lib/` 与 `resources/ui/`，且已有本地 `.worktrees/p8-17/` 并行分支，在 `P8`/`P9` 合拢前搬移目录会引发高额合并冲突与测试路径重改成本（~50+ 处路径/导入引用）。
+   短期最大的迁移风险并非技术难度，而是**时机冲突**——当前 `P8`/`P9` 多条波次任务（`P9.12`、`P8.6`、`P8.10`、`P8.11`、`P8.4`）均密集编辑 `scripts/lib/` 与 `resources/ui/`，且存在本地并行 worktree 分支，在 `P8`/`P9` 合拢前搬移目录会引发高额合并冲突与测试路径重改成本（~50+ 处路径/导入引用）。
 6. **必须由项目所有者拍板的决策**：
    包括是否采用 `bin/` 与 `src/`、`resources/` vs `assets/` vs `web/`、便携 Skill 是否必须内嵌全量 Web UI、`DEC-013`/`P7.4` 收口时机与命名、以及 `docs/project/` 长文档归属与 `P11.5`/`P11.6` 边界（完整清单见第 11 节）。
 
@@ -40,13 +40,13 @@
 
 在只读审计中观测到以下本地真实状态：
 
-- **Git 分支与本地工作树**：`.git/HEAD` 指向 `refs/heads/main`；本地存在已忽略的 `.worktrees/p8-17/` 并行工作树，以及 `.gitignore` 排除的本地设计原型 `docs/decisions.html`、`docs/foucs.html`、`docs/tag.html` 与 `.qoder/settings.local.json`。
+- **Git 分支与本地工作树**：`.git/HEAD` 指向 `refs/heads/main`；本地存在 `.gitignore` 排除的并行 worktree、本地设计原型（`docs/*.html`）及本地工具配置目录。
 - **任务进度基线**：`node scripts/pm.mjs next --json` 报告 `progress: "66/112"`，`readyCount: 10`，首推就绪任务为 `P9.12`。
 - **基线验证实测**（写入本报告前）：
   - `node tools/check.mjs`：通过（退出码 0）。
   - `node --test`：67 项用例全部通过（67/67，`duration_ms ~7583ms`；`test/helpers.mjs` 被 `node --test` 计为 1 项通过文件）。
   - `node scripts/pm.mjs doctor`：5 项检查全部通过（0 errors，0 warnings）。
-  - 注：`npm.cmd pack --dry-run` 在当前 Windows 沙盒环境下因 npm `cacache` 临时目录重命名权限问题（`EEXIST -4094` / `EPERM`）未能完成执行；包清单计数由 `package.json` 的 `"files"` 白名单与本地文件枚举交叉核对得出。
+  - 注：本次只读审计环境因受限沙盒缓存权限未能直接执行 `npm pack --dry-run`，包清单计数由 `package.json` 的 `"files"` 白名单与仓库文件枚举交叉核对得出。
 
 ### 2.2 完整本地目录树（不含 `.git/`、`.worktrees/`、`node_modules/`）
 
@@ -61,12 +61,8 @@ slim-pm/
 │   └── workflows/
 │       ├── ci.yml                         # Ubuntu/Windows × Node 18/20/22: check, test, pack dry-run
 │       └── publish.yml                    # Tag v* 触发 OIDC + NPM_TOKEN 发布
-├── .qoder/                                # [gitignored] 本地工具配置
-│   └── settings.local.json
 ├── docs/
-│   ├── decisions.html                     # [gitignored] 本地 Stitch/HTML 原型
-│   ├── foucs.html                         # [gitignored] 本地原型（原文件名拼写即如此）
-│   ├── tag.html                           # [gitignored] 本地原型
+│   ├── *.html                             # [gitignored] 本地设计原型（不入库）
 │   └── project/                           # Dogfooding 项目自身管理账本（不入 npm 包）
 │       ├── architecture.md                # 135 行，<= 150 行契约
 │       ├── decisions.md                   # 133 行，append-only ADR (DEC-001 ~ DEC-022)
@@ -695,7 +691,7 @@ slim-pm/
 ### 10.2 排期与多 Agent 并发风险
 
 1. **当前进行中的工作线冲突（极高风险）**：
-   - `docs/project/tasks.json` 显示 `P9.12`（全站 UI 换代）、`P8.6`（路径与 worktree 寻址修复）、`P8.8`（模板规约）、`P8.10`（Agent 环境扫描）、`P8.11`（拓扑波次）与 `P8.4`（冷热归档）均将在当前 `scripts/lib/` 与 `resources/ui/` 上高频修改；且本地已存在 `.worktrees/p8-17/` 并行分支。
+   - `docs/project/tasks.json` 显示 `P9.12`（全站 UI 换代）、`P8.6`（路径与 worktree 寻址修复）、`P8.8`（模板规约）、`P8.10`（Agent 环境扫描）、`P8.11`（拓扑波次）与 `P8.4`（冷热归档）均将在当前 `scripts/lib/` 与 `resources/ui/` 上高频修改；且存在本地并行 worktree 工作线。
    - 若在 `P8`/`P9` 收口前移动目录，所有未合入分支和后续任务都会遭遇路径冲突与大面积测试重写。这验证了 `DEC-013` / `P7.4` 将目录搬迁（若采用方案 B）放在 `deps: ["P8", "P9"]` 之后的合理性。
 2. **建议任何目录重构前须满足的最小验收矩阵**：
    - `node tools/check.mjs`（前后端全量语法、分层、无环、行数检查）通过；
@@ -762,8 +758,8 @@ slim-pm/
 
 ### 12.3 本仓库核验证据文件
 
-- 包与构建配置：[package.json](file:///d:/Workspace/Lab/slim-pm/package.json)、[ci.yml](file:///d:/Workspace/Lab/slim-pm/.github/workflows/ci.yml)、[publish.yml](file:///d:/Workspace/Lab/slim-pm/.github/workflows/publish.yml)、[check.mjs](file:///d:/Workspace/Lab/slim-pm/tools/check.mjs)
-- Skill 与对外文档：[SKILL.md](file:///d:/Workspace/Lab/slim-pm/SKILL.md)、[README.md](file:///d:/Workspace/Lab/slim-pm/README.md)、[README.zh-CN.md](file:///d:/Workspace/Lab/slim-pm/README.zh-CN.md)、[AGENTS.md](file:///d:/Workspace/Lab/slim-pm/AGENTS.md)
-- 后端核心与路径/安装/服务模块：[pm.mjs](file:///d:/Workspace/Lab/slim-pm/scripts/pm.mjs)、[fs-paths.mjs](file:///d:/Workspace/Lab/slim-pm/scripts/lib/fs-paths.mjs)、[install.mjs](file:///d:/Workspace/Lab/slim-pm/scripts/lib/install.mjs)、[server.mjs](file:///d:/Workspace/Lab/slim-pm/scripts/lib/server.mjs)、[cli.mjs](file:///d:/Workspace/Lab/slim-pm/scripts/lib/cli.mjs)、[docs.mjs](file:///d:/Workspace/Lab/slim-pm/scripts/lib/docs.mjs)、[tasks-ops.mjs](file:///d:/Workspace/Lab/slim-pm/scripts/lib/tasks-ops.mjs)
-- 前端壳层与测试套件：[ui.html](file:///d:/Workspace/Lab/slim-pm/resources/ui.html)、[app.js](file:///d:/Workspace/Lab/slim-pm/resources/ui/js/app.js)、[helpers.mjs](file:///d:/Workspace/Lab/slim-pm/test/helpers.mjs)、[install.test.mjs](file:///d:/Workspace/Lab/slim-pm/test/install.test.mjs)、[server.test.mjs](file:///d:/Workspace/Lab/slim-pm/test/server.test.mjs)、[ui.test.mjs](file:///d:/Workspace/Lab/slim-pm/test/ui.test.mjs)、[ui-modules.test.mjs](file:///d:/Workspace/Lab/slim-pm/test/ui-modules.test.mjs)
-- 项目架构契约与历史审查：[architecture.md](file:///d:/Workspace/Lab/slim-pm/docs/project/architecture.md)、[decisions.md](file:///d:/Workspace/Lab/slim-pm/docs/project/decisions.md)、[overview.md](file:///d:/Workspace/Lab/slim-pm/docs/project/overview.md)、[slim-pm-lifecycle-architecture-review.md](file:///d:/Workspace/Lab/slim-pm/docs/project/slim-pm-lifecycle-architecture-review.md)
+- 包与构建配置：[package.json](../../../package.json)、[ci.yml](../../../.github/workflows/ci.yml)、[publish.yml](../../../.github/workflows/publish.yml)、[check.mjs](../../../tools/check.mjs)
+- Skill 与对外文档：[SKILL.md](../../../SKILL.md)、[README.md](../../../README.md)、[README.zh-CN.md](../../../README.zh-CN.md)、[AGENTS.md](../../../AGENTS.md)
+- 后端核心与路径/安装/服务模块：[pm.mjs](../../../scripts/pm.mjs)、[fs-paths.mjs](../../../scripts/lib/fs-paths.mjs)、[install.mjs](../../../scripts/lib/install.mjs)、[server.mjs](../../../scripts/lib/server.mjs)、[cli.mjs](../../../scripts/lib/cli.mjs)、[docs.mjs](../../../scripts/lib/docs.mjs)、[tasks-ops.mjs](../../../scripts/lib/tasks-ops.mjs)
+- 前端壳层与测试套件：[ui.html](../../../resources/ui.html)、[app.js](../../../resources/ui/js/app.js)、[helpers.mjs](../../../test/helpers.mjs)、[install.test.mjs](../../../test/install.test.mjs)、[server.test.mjs](../../../test/server.test.mjs)、[ui.test.mjs](../../../test/ui.test.mjs)、[ui-modules.test.mjs](../../../test/ui-modules.test.mjs)
+- 项目架构契约与历史审查：[architecture.md](../architecture.md)、[decisions.md](../decisions.md)、[overview.md](../overview.md)、[slim-pm-lifecycle-architecture-review.md](../slim-pm-lifecycle-architecture-review.md)
