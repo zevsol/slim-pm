@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-17T07:07:28.908+08:00",
+  "updatedAt": "2026-12-17T07:12:15.048+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1628,6 +1628,22 @@
         "cli",
         "bug",
         "security"
+      ]
+    },
+    {
+      "id": "P8.29",
+      "parent": "P8",
+      "title": "已完工任务返工与合并后审查修复流程设计（Reopen / 原任务下拆返工子任务 / 同级 Follow-up 边界与下游阻断规则）（开放存根）",
+      "status": "todo",
+      "note": "待拍板开放存根（来源：P8.20 合并后审查发现 P0 安全缺陷触发 P8.28 返工实践）：探讨已 done 任务合并后出现返工时的标准建模与流程——1) 区分合并前打回、合并后 P0 阻断修复与非阻断优化；2) 对比原任务 Reopen、原任务下拆返工子任务（保留已完工主体如 .1 done + .2 todo 自动重锁下游）与同级 Follow-up（如 fixFor 关联）三种模式；3) 评估是否新增 CLI 语义并同步更新 SKILL.md QA-to-Task Routing 规约，做到时再细化。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "workflow",
+        "core",
+        "docs"
       ]
     },
     {
