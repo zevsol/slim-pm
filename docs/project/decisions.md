@@ -147,3 +147,9 @@
 - **Decision**: Refactor `slim-pm install` so `agents` and `claude` install only a thin `SKILL.md` (unifying with Cursor `.mdc`), stop copying `scripts/` and `resources/`, normalize `<skill-dir>/scripts/pm.mjs` to `npx slim-pm`, warn on legacy portable copies, and safely remove non-symlink legacy directories on `--force`. (`Supersedes: DEC-002, DEC-013` portable-copy strategy.)
 - **Reason**: Eliminates 71-file workspace bloat and version drift between the npm CLI and copied skill runtimes, keeping one execution source of truth and simplifying `P8.25` uninstall and `P7.8` layout cleanup.
 - **Linked Task**: `P8.20`, `P8.21`, `P8.25`, `P7.8`
+
+
+### DEC-026 | 2026-12-17 | Harden `install` path guards and forbid automatic legacy directory deletion
+- **Decision**: Revise `DEC-025`'s legacy cleanup policy: `slim-pm install` (including `--force`) must **never** recursively delete existing `scripts/` or `resources/` directories; it only warns on legacy directories/non-directory entries, validates every ancestor directory and target file via `lstatSync` + `realpathSync` (blocking symlinks, Windows Junctions, broken symlinks, and `PACKAGE_ROOT` overlap), and plans all checks before writing. (`Supersedes: DEC-025` `--force` legacy removal clause.)
+- **Reason**: Prevents out-of-bounds writes/deletions via ancestor symlinks or junctions, protects user-modified files in unverified directories, and keeps destructive cleanup strictly gated behind `P8.25` managed ownership markers.
+- **Linked Task**: `P8.28`, `P8.25`

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-17T07:04:53.616+08:00",
+  "updatedAt": "2026-12-17T07:07:28.908+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1612,6 +1612,22 @@
         "core",
         "cli",
         "workflow"
+      ]
+    },
+    {
+      "id": "P8.28",
+      "parent": "P8",
+      "title": "修复 P8.20 install 路径软链越界与旧目录误删风险（取消自动递归删除 + 全链路路径护栏 + 预检计划）",
+      "status": "review",
+      "note": "已修复 PR #22 专项审查发现的数据安全与路径越界隐患：1) 彻底移除 install.mjs 自动递归删除，--force 仅覆盖安全目标规则文件，对旧 scripts/resources 仅只读分类 warning；2) 补全逐级 lstatSync+realpathSync 路径护栏（拦截父级软链/Windows Junction/目标软链/失效软链/非普通文件）与 PACKAGE_ROOT 自安装保护；3) 改为先规划后写盘并在 cli.mjs --dry-run 打印明细路径；4) 去除 SKILL.md 重复 npm 提示；5) 追加 DEC-026 并补齐安全回归单测。已通过 node --check、npm run check、node --test（82 pass/0 fail）、npm pack --dry-run、pm build 与 doctor --json。",
+      "priority": "P0",
+      "dependsOn": [
+        "P8.20"
+      ],
+      "tags": [
+        "cli",
+        "bug",
+        "security"
       ]
     },
     {
