@@ -125,9 +125,10 @@ export async function main() {
       }
       const tag = res.dryRun ? "[slim-pm][dry-run]" : "[slim-pm]";
       const targetText = res.targets.length > 0 ? res.targets.join(", ") : "none";
+      const removedPart = res.removed && res.removed.length > 0 ? `, removed: ${res.removed.length}` : "";
       console.log(
         `${tag} Install (${res.scope}, targets: ${targetText}) ` +
-          `(created: ${res.created.length}, updated: ${res.updated.length}, skipped: ${res.skipped.length})`
+          `(created: ${res.created.length}, updated: ${res.updated.length}, skipped: ${res.skipped.length}${removedPart})`
       );
       for (const w of res.warnings) {
         console.warn(`${tag} Warning: ${w}`);
