@@ -3,9 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
 import { VALID_INSTALL_TARGETS } from "./util.mjs";
-import { PACKAGE_ROOT, RESOURCES_DIR, writeFileAtomic } from "./fs-paths.mjs";
-
-const scriptsDir = path.join(PACKAGE_ROOT, "scripts");
+import { PACKAGE_ROOT, writeFileAtomic } from "./fs-paths.mjs";
 
 export function normalizeInstallRequest(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -55,9 +53,17 @@ function parseSkillMarkdown(raw) {
   return { description, body };
 }
 
+function normalizeSkillCommands(text) {
+  return text.replace(/node <skill-dir>\/scripts\/pm\.mjs/g, "npx slim-pm");
+}
+
+function renderThinSkill(skillRaw) {
+  return normalizeSkillCommands(skillRaw).trimEnd() + "\n";
+}
+
 function renderCursorRule(skillRaw) {
   const { description, body } = parseSkillMarkdown(skillRaw);
-  const normalizedBody = body.replace(/node <skill-dir>\/scripts\/pm\.mjs/g, "npx slim-pm");
+  const normalizedBody = normalizeSkillCommands(body);
   return (
     `---\n` +
     `description: ${description}\n` +
@@ -129,7 +135,7 @@ async function resolveAutoTargets(baseDir, isGlobal) {
 }
 
 function writeManagedFile(destPath, content, opts) {
-  const { force, dryRun, executable, summary, sourcePath } = opts;
+  const { force, dryRun, summary, sourcePath } = opts;
   if (sourcePath && path.resolve(sourcePath) === path.resolve(destPath)) {
     summary.skipped.push(destPath);
     return;
@@ -141,9 +147,6 @@ function writeManagedFile(destPath, content, opts) {
   }
   if (!dryRun) {
     writeFileAtomic(destPath, content);
-    if (executable && process.platform !== "win32") {
-      fs.chmodSync(destPath, 0o755);
-    }
   }
   if (exists) {
     summary.updated.push(destPath);
@@ -152,19 +155,43 @@ function writeManagedFile(destPath, content, opts) {
   }
 }
 
+function handleLegacyPortableDirs(destDir, { force, dryRun, summary }) {
+  for (const dirName of ["scripts", "resources"]) {
+    const legacyPath = path.join(destDir, dirName);
+    let stat;
+    try {
+      stat = fs.lstatSync(legacyPath);
+    } catch (err) {
+      if (err && err.code === "ENOENT") continue;
+      throw err;
+    }
+    if (stat.isSymbolicLink()) {
+      summary.warnings.push(
+        `Skipping legacy "${legacyPath}": symbolic links are never removed automatically; remove it manually if no longer needed.`
+      );
+      continue;
+    }
+    if (!force) {
+      summary.warnings.push(
+        `Found legacy portable directory "${legacyPath}". Route X installs a thin SKILL.md only; re-run with --force to remove legacy copies or delete it manually.`
+      );
+      continue;
+    }
+    if (!dryRun) {
+      fs.rmSync(legacyPath, { recursive: true, force: true });
+    }
+    summary.removed.push(legacyPath);
+  }
+}
+
 export async function installSkill(paths, flags) {
-  const entryPath = path.join(scriptsDir, "pm.mjs");
   const skillSrcPath = path.join(PACKAGE_ROOT, "SKILL.md");
   if (!fs.existsSync(skillSrcPath)) {
     throw new Error(`Missing SKILL.md at ${skillSrcPath}`);
   }
-  if (!fs.existsSync(entryPath)) {
-    throw new Error(`Missing script at ${entryPath}`);
-  }
 
   const skillRaw = fs.readFileSync(skillSrcPath, "utf8");
-  const scriptEntries = readManagedEntries(scriptsDir);
-  const resourceEntries = fs.existsSync(RESOURCES_DIR) ? readManagedEntries(RESOURCES_DIR) : [];
+  const thinSkillContent = renderThinSkill(skillRaw);
 
   const isGlobal = Boolean(flags.global);
   const force = Boolean(flags.force);
@@ -184,6 +211,7 @@ export async function installSkill(paths, flags) {
     created: [],
     updated: [],
     skipped: [],
+    removed: [],
     warnings: []
   };
 
@@ -191,31 +219,13 @@ export async function installSkill(paths, flags) {
     if (target === "agents" || target === "claude") {
       const folderName = target === "agents" ? ".agents" : ".claude";
       const destDir = path.join(baseDir, folderName, "skills", "slim-pm");
-      writeManagedFile(path.join(destDir, "SKILL.md"), skillRaw, {
+      writeManagedFile(path.join(destDir, "SKILL.md"), thinSkillContent, {
         force,
         dryRun,
-        executable: false,
         summary,
         sourcePath: skillSrcPath
       });
-      for (const entry of scriptEntries) {
-        writeManagedFile(path.join(destDir, "scripts", entry.name), entry.content, {
-          force,
-          dryRun,
-          executable: entry.fullPath === entryPath,
-          summary,
-          sourcePath: entry.fullPath
-        });
-      }
-      for (const entry of resourceEntries) {
-        writeManagedFile(path.join(destDir, "resources", entry.name), entry.content, {
-          force,
-          dryRun,
-          executable: false,
-          summary,
-          sourcePath: entry.fullPath
-        });
-      }
+      handleLegacyPortableDirs(destDir, { force, dryRun, summary });
       summary.targets.push(target);
       continue;
     }
@@ -229,7 +239,6 @@ export async function installSkill(paths, flags) {
       writeManagedFile(rulePath, renderCursorRule(skillRaw), {
         force,
         dryRun,
-        executable: false,
         summary
       });
       summary.targets.push(target);
@@ -237,21 +246,4 @@ export async function installSkill(paths, flags) {
   }
 
   return summary;
-}
-
-function readManagedEntries(dir, relativeDir = "") {
-  const files = [];
-  const entries = fs.readdirSync(dir, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name, "en"));
-  for (const entry of entries) {
-    if (entry.name.startsWith(".") || entry.name.endsWith(".tmp")) continue;
-    const name = path.join(relativeDir, entry.name);
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...readManagedEntries(fullPath, name));
-    } else if (entry.isFile()) {
-      files.push({ name, fullPath, content: fs.readFileSync(fullPath) });
-    }
-  }
-  return files;
 }

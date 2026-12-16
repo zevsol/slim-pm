@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-16T21:07:27.236+08:00",
+  "updatedAt": "2026-12-16T22:19:19.742+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -406,7 +406,7 @@
       "dependsOn": [
         "P6.3",
         "P6.4",
-        "P7.4",
+        "P7.8",
         "P7.5"
       ]
     },
@@ -440,7 +440,7 @@
       "dependsOn": [
         "P7.1",
         "P7.2",
-        "P7.4",
+        "P7.8",
         "P7.5",
         "P7.6",
         "P11",
@@ -455,8 +455,8 @@
       "id": "P7.4",
       "parent": "P7",
       "title": "将 Skill 运行时资产收口至 skills/slim-pm/ 单一真源目录（兼容 npm 与 npx skills add）",
-      "status": "todo",
-      "note": "移动 SKILL.md/scripts/pm.mjs/resources/ 至 skills/slim-pm/；锁定单包 slim-pm 与 bin/files 白名单；根目录留 2 行转发垫片 scripts/pm.mjs（不入包）并适配 tools/check.mjs、CI 与测试；[补充验收] 增加真实 npm pack 解包隔离目录冒烟测试（CLI/模板/doctor/UI/版本号，不依赖源码仓），并复验便携 Skill 独立运行、npx github: 与第三方 Skill 安装器发现",
+      "status": "dropped",
+      "note": "已被 P7.8（方案 C + 路线 X 极薄 Skill）替代，见 DEC-025。",
       "priority": "P0",
       "dependsOn": [
         "P8",
@@ -477,7 +477,7 @@
       "note": "重构 SKILL.md 单行高触发 description 与 compatibility 字段并同步全量命令；parseSkillMarkdown 支持 YAML 多行折叠；install 提示 .gitignore/--global，init 提示未装 Skill",
       "priority": "P1",
       "dependsOn": [
-        "P7.4"
+        "P7.8"
       ],
       "tags": [
         "cli",
@@ -494,7 +494,7 @@
       "note": "待拍板开放存根（与 P7.1/P7.2 协同并把关 P7.3）：1) 1页轻量定位与竞品差异锚点（vs Linear/Task Master/OpenSpec/TODO.md）；2) README 的 GEO/AEO 问答与对比结构；3) 30-60s 演示短视频/GIF + 1280x640 Social Preview；4) 陌生人干净环境<=2分钟首跑摩擦审计；5) 研究 zevsol.com 个人网站联动方案（专题页/跳转/文章承载，做到 P7 时细化）；6) 备好中英文首发文案与渠道清单（仅准备，等 P7.3 真包上线再发布）。",
       "priority": "P1",
       "dependsOn": [
-        "P7.4",
+        "P7.8",
         "P7.5"
       ],
       "tags": [
@@ -515,7 +515,7 @@
         "P9",
         "P7.1",
         "P7.2",
-        "P7.4",
+        "P7.8",
         "P7.5",
         "P7.6"
       ],
@@ -1277,7 +1277,7 @@
       "parent": "P8",
       "title": "内置任务密度与轻量模板规约（SKILL.md 编写口诀 + resources/note.template.md + doctor 超长 note 告警）",
       "status": "todo",
-      "note": "在 SKILL.md 补充 ~10 行任务粒度/字段密度/4段 note 口诀（省 Token）；工具包新增 resources/note.template.md（不污染用户目录）并支持按需生成绑定 notes/<id>.md；doctor 对超长 tasks.json note 字段给出温和告警；单测覆盖模板生成与 doctor 校验；[补充开放范围] 纳入 AI Plan 与 slim-pm Task 边界、防微步骤碎片/空 note 刷屏及远期任务低密度防作废口诀（待做到时细化）",
+      "note": "在 SKILL.md 补充 ~10 行任务粒度/字段密度/4段 note 口诀（省 Token）；工具包新增 resources/note.template.md（不污染用户目录）并支持按需生成绑定 notes/<id>.md；doctor 对超长 tasks.json note 字段给出温和告警；单测覆盖模板生成与 doctor 校验；[补充开放范围] 1) AI Plan 与 slim-pm Task 边界、防微步骤碎片/空 note 刷屏及远期任务低密度防作废口诀；2) 强约束 note 先写 1 句 Why（痛点/动机）再写边界与验收，禁止无 doc 锚点的会话暗号（如路线 X/Q6 方案 2），确保跨会话 10 秒看懂任务为何存在（待做到时细化）",
       "priority": "P1",
       "dependsOn": [
         "P8.5"
@@ -1360,7 +1360,7 @@
       "parent": "P8",
       "title": "文档体系横向归类与 notes/<id>.md 升级设计（开放存根）",
       "status": "todo",
-      "note": "待拍板开放存根：横向梳理 overview/architecture/decisions/tasks.json/notes 职责边界，探讨 notes/<id>.md 是否升级为单任务执行工作包以承接局部施工清单，做到时再细化。",
+      "note": "待拍板开放存根：横向梳理 overview/architecture/decisions/reports/tasks.json/notes 职责边界，明确四类核心对象的因果与溯源契约（Report 分析依据 -> DEC 拍板与 Supersedes -> Task 执行项与 doc 回指来源 -> Note doing 期施工草稿），并探讨 notes/<id>.md 是否升级为单任务执行工作包以承接局部施工清单，做到时再细化。",
       "priority": "P1",
       "dependsOn": [
         "P8.5"
@@ -1376,7 +1376,7 @@
       "parent": "P8",
       "title": "任务健康诊断与架构/需求变更波及防作废机制（开放存根）",
       "status": "todo",
-      "note": "待拍板开放存根：探讨两层能力——1) 任务健康诊断（过粗/碎片化/缺验收）；2) 架构、决策或前置任务变更后识别受波及下游旧任务并提醒复核，防止按旧方案盲写，做到时再细化。",
+      "note": "待拍板开放存根：探讨两层能力——1) 任务健康诊断（过粗/碎片化/缺 Why/缺验收/孤立会话暗号）；2) 架构、决策或前置任务变更后识别受波及下游旧任务并提醒复核，同时明确任务替代（supersede）时的下游 dependsOn 迁移与防死锁联动机制，防止按旧方案盲写，做到时再细化。",
       "priority": "P1",
       "dependsOn": [
         "P8.5"
@@ -1471,8 +1471,8 @@
       "id": "P8.20",
       "parent": "P8",
       "title": "切换路线 X：install 重构为极薄 SKILL.md 安装并统一 Claude/Agents/Cursor 行为",
-      "status": "todo",
-      "note": "按路线 X 改造 install.mjs：agents/claude 仅安装极薄 SKILL.md（不再复制 71 个 scripts/resources 副本），与 Cursor .mdc 统一为薄规则；处理旧便携副本迁移提示或清理边界；补全单测与 dry-run 验证，并同步修订 DEC-002/DEC-013 及复核 P7.4/P11.5 范围",
+      "status": "done",
+      "note": "按路线 X 重构 install.mjs 为极薄 SKILL.md 安装（统一 agents/claude/cursor 为单文件规则并归一命令为 npx slim-pm），新增旧便携副本 warning 与 --force 安全清理（跳过软链、dry-run 预览），追加 DEC-025 并 drop P7.4/P11.5（下游改绑 P7.8）；已通过 node --check、npm run check、node --test（80 pass/0 fail）、npm pack --dry-run、pm build 与 doctor --json。",
       "priority": "P1",
       "dependsOn": [
         "P8.5"
@@ -1578,6 +1578,22 @@
       "tags": [
         "docs",
         "core",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P8.27",
+      "parent": "P8",
+      "title": "补齐 set dropped 下游依赖防呆与 doctor 废弃依赖死锁告警",
+      "status": "todo",
+      "note": "解决任务标为 dropped 后因未迁移下游 dependsOn 导致整条链路静默死锁的痛点（如 P8.20 废弃 P7.4 时 5 个下游仍依赖 P7.4）：1) set <id> dropped 检出活跃下游 dependsOn 引用并拦截或明确提示先迁移依赖（对齐 remove --force 语义）；2) doctor 新增告警，检出非 dropped 任务依赖已 dropped 任务；3) 补齐 CLI 与 doctor 单测验证。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "core",
+        "cli",
         "workflow"
       ]
     },
@@ -2013,8 +2029,8 @@
       "id": "P11.5",
       "parent": "P11",
       "title": "便携 Skill 升级防混合版本（旧受管文件清理与软链防护）及卸载边界设计（开放存根）",
-      "status": "todo",
-      "note": "待拍板开放存根（来源：生命周期审查 LCA-04/05 与 M5）：1) 评估 install 写入极简受管清单（如 .slim-pm-manifest.json，仅清理旧清单有而新版移除的受管文件，绝不删用户文件）vs 文档引导手动重装；2) install.mjs 自覆盖校验改用 realpathSync 防破坏 npx skills add 等工具创建的符号链接；3) 明确是否提供极简 uninstall 命令或仅文档说明三方所有权边界（卸载绝不删 docs/project/）。",
+      "status": "dropped",
+      "note": "已被 P8.20（路线 X 极薄安装与旧副本清理）与 P8.25（受管标记/软链防护/uninstall）覆盖，见 DEC-025。",
       "priority": "P1",
       "dependsOn": [
         "P8.6"

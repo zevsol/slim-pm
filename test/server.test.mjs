@@ -25,9 +25,12 @@ function requestRawPath(baseUrl, requestPath) {
 test("UI static route serves only local allowlisted resources with the expected MIME and cache policy", async () => {
   await withTempDirAsync(async (tmp) => {
     runCli(["init", "--root", tmp]);
-    runCli(["install", "--target", "agents", "--root", tmp]);
-    const skill = path.join(tmp, ".agents", "skills", "slim-pm");
-    const resources = path.join(skill, "resources");
+    const runtime = path.join(tmp, "runtime");
+    fs.mkdirSync(runtime, { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, "package.json"), path.join(runtime, "package.json"));
+    fs.cpSync(path.join(REPO_ROOT, "scripts"), path.join(runtime, "scripts"), { recursive: true });
+    fs.cpSync(path.join(REPO_ROOT, "resources"), path.join(runtime, "resources"), { recursive: true });
+    const resources = path.join(runtime, "resources");
     const assets = path.join(resources, "ui");
     fs.mkdirSync(path.join(assets, "js", "nested"), { recursive: true });
     fs.mkdirSync(path.join(assets, "fake.css"));
@@ -95,7 +98,7 @@ test("UI static route serves only local allowlisted resources with the expected 
         assert.equal(await requestRawPath(baseUrl, requestPath), 404, requestPath);
       }
       assert.equal((await fetch(`${baseUrl}/assets/ui/probe.png`, { method: "POST" })).status, 404);
-    }, path.join(skill, "scripts", "pm.mjs"));
+    }, path.join(runtime, "scripts", "pm.mjs"));
   });
 });
 
