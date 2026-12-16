@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-16T22:11:21.099+08:00",
+  "updatedAt": "2026-12-16T22:19:19.742+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1277,7 +1277,7 @@
       "parent": "P8",
       "title": "内置任务密度与轻量模板规约（SKILL.md 编写口诀 + resources/note.template.md + doctor 超长 note 告警）",
       "status": "todo",
-      "note": "在 SKILL.md 补充 ~10 行任务粒度/字段密度/4段 note 口诀（省 Token）；工具包新增 resources/note.template.md（不污染用户目录）并支持按需生成绑定 notes/<id>.md；doctor 对超长 tasks.json note 字段给出温和告警；单测覆盖模板生成与 doctor 校验；[补充开放范围] 纳入 AI Plan 与 slim-pm Task 边界、防微步骤碎片/空 note 刷屏及远期任务低密度防作废口诀（待做到时细化）",
+      "note": "在 SKILL.md 补充 ~10 行任务粒度/字段密度/4段 note 口诀（省 Token）；工具包新增 resources/note.template.md（不污染用户目录）并支持按需生成绑定 notes/<id>.md；doctor 对超长 tasks.json note 字段给出温和告警；单测覆盖模板生成与 doctor 校验；[补充开放范围] 1) AI Plan 与 slim-pm Task 边界、防微步骤碎片/空 note 刷屏及远期任务低密度防作废口诀；2) 强约束 note 先写 1 句 Why（痛点/动机）再写边界与验收，禁止无 doc 锚点的会话暗号（如路线 X/Q6 方案 2），确保跨会话 10 秒看懂任务为何存在（待做到时细化）",
       "priority": "P1",
       "dependsOn": [
         "P8.5"
@@ -1360,7 +1360,7 @@
       "parent": "P8",
       "title": "文档体系横向归类与 notes/<id>.md 升级设计（开放存根）",
       "status": "todo",
-      "note": "待拍板开放存根：横向梳理 overview/architecture/decisions/tasks.json/notes 职责边界，探讨 notes/<id>.md 是否升级为单任务执行工作包以承接局部施工清单，做到时再细化。",
+      "note": "待拍板开放存根：横向梳理 overview/architecture/decisions/reports/tasks.json/notes 职责边界，明确四类核心对象的因果与溯源契约（Report 分析依据 -> DEC 拍板与 Supersedes -> Task 执行项与 doc 回指来源 -> Note doing 期施工草稿），并探讨 notes/<id>.md 是否升级为单任务执行工作包以承接局部施工清单，做到时再细化。",
       "priority": "P1",
       "dependsOn": [
         "P8.5"
@@ -1376,7 +1376,7 @@
       "parent": "P8",
       "title": "任务健康诊断与架构/需求变更波及防作废机制（开放存根）",
       "status": "todo",
-      "note": "待拍板开放存根：探讨两层能力——1) 任务健康诊断（过粗/碎片化/缺验收）；2) 架构、决策或前置任务变更后识别受波及下游旧任务并提醒复核，防止按旧方案盲写，做到时再细化。",
+      "note": "待拍板开放存根：探讨两层能力——1) 任务健康诊断（过粗/碎片化/缺 Why/缺验收/孤立会话暗号）；2) 架构、决策或前置任务变更后识别受波及下游旧任务并提醒复核，同时明确任务替代（supersede）时的下游 dependsOn 迁移与防死锁联动机制，防止按旧方案盲写，做到时再细化。",
       "priority": "P1",
       "dependsOn": [
         "P8.5"
@@ -1578,6 +1578,22 @@
       "tags": [
         "docs",
         "core",
+        "workflow"
+      ]
+    },
+    {
+      "id": "P8.27",
+      "parent": "P8",
+      "title": "补齐 set dropped 下游依赖防呆与 doctor 废弃依赖死锁告警",
+      "status": "todo",
+      "note": "解决任务标为 dropped 后因未迁移下游 dependsOn 导致整条链路静默死锁的痛点（如 P8.20 废弃 P7.4 时 5 个下游仍依赖 P7.4）：1) set <id> dropped 检出活跃下游 dependsOn 引用并拦截或明确提示先迁移依赖（对齐 remove --force 语义）；2) doctor 新增告警，检出非 dropped 任务依赖已 dropped 任务；3) 补齐 CLI 与 doctor 单测验证。",
+      "priority": "P1",
+      "dependsOn": [
+        "P8.5"
+      ],
+      "tags": [
+        "core",
+        "cli",
         "workflow"
       ]
     },
