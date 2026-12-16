@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { withTempDir, runCli, runCliJson, runCliCapture, readTasks, writeTasks } from "./helpers.mjs";
+import { PM_SCRIPT, PKG_VERSION, REPO_ROOT, withTempDir, runCli, runCliJson, runCliCapture, readTasks, writeTasks } from "./helpers.mjs";
 
 test("doctor reports a healthy project as JSON and does not modify files", () => {
   withTempDir((tmp) => {
@@ -19,6 +20,7 @@ test("doctor reports a healthy project as JSON and does not modify files", () =>
     assert.equal(result.status, 0);
     const report = JSON.parse(result.stdout);
     assert.equal(report.ok, true);
+    assert.deepEqual(report.runtime, { node: process.version, minNodeMajor: 18 });
     assert.deepEqual(report.errors, []);
     assert.deepEqual(report.warnings, []);
     assert.deepEqual(report.checks.map((check) => check.id), [
@@ -33,7 +35,9 @@ test("doctor reports a healthy project as JSON and does not modify files", () =>
       assert.equal(fs.readFileSync(path.join(projectDir, name), "utf8"), contents);
     }
     assert.equal(JSON.parse(runCli(["doctor", "--json", "--root", tmp, "--dir", "docs/project"])).ok, true);
-    assert.match(runCli(["doctor", "--root", tmp]), /✅ tasks-valid/);
+    const textReport = runCli(["doctor", "--root", tmp]);
+    assert.match(textReport, new RegExp(`\\[slim-pm\\] Runtime: Node\\.js ${process.version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\(requires >=18\\)`));
+    assert.match(textReport, /✅ tasks-valid/);
   });
 });
 
@@ -185,5 +189,43 @@ test("doctor keeps line cap symlinks inside the project directory", (t) => {
     const lineCaps = report.checks.find((check) => check.id === "doc-line-caps");
     assert.equal(lineCaps.status, "warning");
     assert.equal(lineCaps.missing[0].message, "resolves outside the project directory");
+  });
+});
+
+test("pm.mjs rejects Node.js < 18 before loading cli.mjs and allows >= 18", () => {
+  withTempDir((tmp) => {
+    const preloadPath = path.join(tmp, "mock-node-version.cjs");
+    const standaloneEntry = path.join(tmp, "pm.mjs");
+    fs.writeFileSync(
+      preloadPath,
+      'Object.defineProperty(process.versions, "node", { value: process.env.SLIM_PM_TEST_NODE_VERSION, configurable: true });\n',
+      "utf8"
+    );
+    fs.copyFileSync(PM_SCRIPT, standaloneEntry);
+
+    for (const [unsupported, expectedLabel] of [
+      ["16.20.2", "v16.20.2"],
+      ["17.9.0", "v17.9.0"],
+      ["", "unknown"],
+      ["18abc.0.0", "v18abc.0.0"]
+    ]) {
+      const res = spawnSync(process.execPath, ["-r", preloadPath, standaloneEntry, "--version"], {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        env: { ...process.env, SLIM_PM_TEST_NODE_VERSION: unsupported }
+      });
+      assert.equal(res.status, 1);
+      assert.equal(res.stdout, "");
+      assert.match(res.stderr, /\[slim-pm\] Error: Node\.js >= 18 is required/);
+      assert.match(res.stderr, new RegExp(`current: ${expectedLabel.replace(/\./g, "\\.")}\\)`));
+    }
+
+    const okRes = spawnSync(process.execPath, ["-r", preloadPath, PM_SCRIPT, "--version"], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+      env: { ...process.env, SLIM_PM_TEST_NODE_VERSION: "18.0.0" }
+    });
+    assert.equal(okRes.status, 0, okRes.stderr);
+    assert.equal(okRes.stdout.trim(), PKG_VERSION);
   });
 });

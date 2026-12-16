@@ -8,7 +8,7 @@
 
 ## 2 步快速上手
 
-环境要求：**Node.js 18+**（零第三方 `dependencies`）。
+环境要求：仅需 **Node.js 18+** 运行时（零第三方 `dependencies`）。适用于**任意技术栈项目**（Python、Go、Rust、Java 等），无需 `npm install`，也无需项目包含 `package.json`。
 
 ### 第 1 步 — 安装
 
