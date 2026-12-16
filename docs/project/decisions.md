@@ -141,3 +141,9 @@
 - **Decision**: Store investigations and architecture reviews in optional `reports/*.md` without a line cap. Keep task link checks and workspace boundaries. Agents read only named or explicitly referenced reports.
 - **Reason**: Preserve the 80-line overview and 50-line task notes while keeping detailed evidence available on demand.
 - **Linked Task**: `P8.26`
+
+
+### DEC-025 | 2026-12-16 | Switch `install` to Route X thin `SKILL.md` (no portable runtime copies)
+- **Decision**: Refactor `slim-pm install` so `agents` and `claude` install only a thin `SKILL.md` (unifying with Cursor `.mdc`), stop copying `scripts/` and `resources/`, normalize `<skill-dir>/scripts/pm.mjs` to `npx slim-pm`, warn on legacy portable copies, and safely remove non-symlink legacy directories on `--force`. (`Supersedes: DEC-002, DEC-013` portable-copy strategy.)
+- **Reason**: Eliminates 71-file workspace bloat and version drift between the npm CLI and copied skill runtimes, keeping one execution source of truth and simplifying `P8.25` uninstall and `P7.8` layout cleanup.
+- **Linked Task**: `P8.20`, `P8.21`, `P8.25`, `P7.8`
