@@ -46,6 +46,7 @@ All AI coding agents working in this repository must follow these rules before r
 - `SKILL.md`: For **AI agents using `slim-pm`** inside user projects (CLI usage & Doc Guard SOP).
 - `AGENTS.md` / `CONTRIBUTING.md`: For **AI agents & contributors developing this repo**.
 - `docs/project/*`: Public dogfooding roadmap (`overview.md <= 80` lines; `notes/<id>.md <= 50` lines on demand for `doing` tasks only).
+- `docs/project/reports/*.md`: Create on demand for long investigations and architecture reviews. No line cap. Skip scanning this directory and read only named or explicitly referenced reports.
 - **Local prototypes (`docs/*.html`)**: Kept on local disk for design traceability and excluded via `.gitignore` — **NEVER delete local `docs/*.html` files** unless explicitly instructed.
 
 ## 5. Boundary Guard (Stop & Propose A/B Options)

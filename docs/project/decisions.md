@@ -136,3 +136,8 @@
 - **Decision**: Keep schema v1 and accept versionless ledgers. Reject newer schemas before writes. Preserve existing `tasks.json` and `updatedAt` on ordinary `init` and `build`, writing `roadmap.markmap.md` only when missing or stale.
 - **Reason**: Avoid dirty diffs and spurious optimistic-lock conflicts from read/sync commands. Use same-directory atomic replacement with bounded Windows retries for individual files and retain the existing `updatedAt` conflict check.
 - **Linked Task**: `P8.17`
+
+### DEC-024 | 2026-12-16 | Long-form project reports
+- **Decision**: Store investigations and architecture reviews in optional `reports/*.md` without a line cap. Keep task link checks and workspace boundaries. Agents read only named or explicitly referenced reports.
+- **Reason**: Preserve the 80-line overview and 50-line task notes while keeping detailed evidence available on demand.
+- **Linked Task**: `P8.26`

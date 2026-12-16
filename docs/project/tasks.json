@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-12T08:23:20.401+08:00",
+  "updatedAt": "2026-12-16T19:01:19.628+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1569,8 +1569,8 @@
       "id": "P8.26",
       "parent": "P8",
       "title": "设立 docs/project/reports/ 长篇报告目录并完善 Doc Guard 分类规约",
-      "status": "todo",
-      "note": "落地 Q8 方案 1（与 P8.13/P9.3 协同，不绑定开放存根）：1) 坚持 overview.md <= 80 与 notes/*.md <= 50 护栏不动；2) 确立按需目录 docs/project/reports/ 专放长篇调查/架构审查报告（doctor 免检行数但仍校验链接与越界），归位现有两份长报告消除 doctor 告警；3) listProjectDocs 识别 reports 分组供 P9.3 折叠展示；4) SKILL.md 明确 AI 默认不主动扫描 reports/，仅在点名或显式引用时按需读取；补全单测",
+      "status": "done",
+      "note": "用户验收通过；两份长报告已迁入按需 docs/project/reports/ 并修正引用，补充 Doc Guard 按需读取规则、DEC-024 及 /api/docs reports 分组，全量检查与 77 项测试通过。",
       "priority": "P2",
       "dependsOn": [
         "P8.5"
@@ -2030,7 +2030,7 @@
       "parent": "P11",
       "title": "首版（v1）发布范围瘦身、开放存根依赖解耦与生命周期契约收口决策（开放存根）",
       "status": "todo",
-      "note": "待拍板开放存根（来源：生命周期审查决策 1/2/4 与 LCA-13）：待精力充裕时统一裁决——1) 是否将开放存根 P8.12–P8.16、P9.15 及 P11 非阻断运维项移出 P7.4/P7.3 强前置依赖以缩短首版发布路径；2) 是否将四层根路径边界、单一版本源、Schema version 校验与受管 Skill 清单契约补录至 architecture.md 与新 DEC；3) 明确 docs/project/slim-pm-lifecycle-architecture-review.md 发版前去留。",
+      "note": "待拍板开放存根（来源：生命周期审查决策 1/2/4 与 LCA-13）：待精力充裕时统一裁决——1) 是否将开放存根 P8.12–P8.16、P9.15 及 P11 非阻断运维项移出 P7.4/P7.3 强前置依赖以缩短首版发布路径；2) 是否将四层根路径边界、单一版本源、Schema version 校验与受管 Skill 清单契约补录至 architecture.md 与新 DEC；3) 明确 docs/project/reports/slim-pm-lifecycle-architecture-review.md 发版前去留。",
       "priority": "P1",
       "dependsOn": [
         "P8.5"
