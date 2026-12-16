@@ -37,6 +37,24 @@ test("doctor reports a healthy project as JSON and does not modify files", () =>
   });
 });
 
+test("doctor exempts long reports from line caps and checks task links to them", () => {
+  withTempDir((tmp) => {
+    runCli(["init", "--root", tmp]);
+    const dir = path.join(tmp, "docs", "project", "reports");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "review.md"), "evidence\n".repeat(800));
+    const data = readTasks(tmp);
+    data.tasks.find((task) => task.id === "P1.1").doc = "docs/project/reports/review.md";
+    data.tasks.find((task) => task.id === "P1.2").doc = "docs/project/reports/missing.md";
+    writeTasks(tmp, data);
+    const { checks } = runCliJson(["doctor", "--json", "--root", tmp]);
+    assert.equal(checks.find((check) => check.id === "doc-line-caps").status, "pass");
+    const links = checks.find((check) => check.id === "doc-links");
+    assert.equal(links.status, "warning");
+    assert.deepEqual(links.broken.map((entry) => entry.doc), ["docs/project/reports/missing.md"]);
+  });
+});
+
 test("doctor warns on doc guard issues and --strict makes warnings fail", () => {
   withTempDir((tmp) => {
     runCli(["init", "--root", tmp]);

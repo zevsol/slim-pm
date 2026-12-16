@@ -432,6 +432,58 @@ test("POST /api/* rejects CSRF attempts (wrong Content-Type, foreign Origin, cro
   });
 });
 
+test("GET /api/docs lists optional reports in order and GET /api/doc reads them", async () => {
+  await withTempDirAsync(async (tmp) => {
+    runCli(["init", "--root", tmp]);
+    const dir = path.join(tmp, "docs", "project", "reports");
+    await withUiServer(tmp, async (baseUrl) => {
+      const reports = async () => {
+        const res = await fetch(baseUrl + "/api/docs");
+        assert.equal(res.status, 200);
+        return (await res.json()).files.filter((file) => file.group === "reports");
+      };
+      assert.equal(fs.existsSync(dir), false);
+      assert.deepEqual(await reports(), []);
+      fs.mkdirSync(dir);
+      assert.deepEqual(await reports(), []);
+      fs.writeFileSync(path.join(dir, "z.md"), "# Review");
+      fs.writeFileSync(path.join(dir, "ignore.txt"), "ignored");
+      fs.mkdirSync(path.join(dir, "nested.md"));
+      const content = "line\n".repeat(100);
+      fs.writeFileSync(path.join(dir, "a.md"), content);
+      const files = await reports();
+      assert.deepEqual(files.map((file) => file.name), ["reports/a.md", "reports/z.md"]);
+      assert.deepEqual(files[0], {
+        name: "reports/a.md", path: "docs/project/reports/a.md",
+        group: "reports", lineCount: 100, lineCap: null
+      });
+      const res = await fetch(baseUrl + "/api/doc?file=" + files[0].path);
+      assert.equal(res.status, 200);
+      assert.equal((await res.json()).content, content);
+    });
+  });
+});
+
+test("report listing and preview reject a directory link outside the workspace", async (t) => {
+  await withTempDirAsync(async (tmp) => {
+    const root = path.join(tmp, "workspace");
+    runCli(["init", "--root", root]);
+    fs.writeFileSync(path.join(tmp, "outside.md"), "private");
+    try {
+      fs.symlinkSync(tmp, path.join(root, "docs", "project", "reports"), process.platform === "win32" ? "junction" : "dir");
+    } catch (err) {
+      if (err.code !== "EPERM") throw err;
+      return t.skip("Directory links unavailable");
+    }
+    await withUiServer(root, async (baseUrl) => {
+      const docs = await (await fetch(baseUrl + "/api/docs")).json();
+      assert.equal(docs.files.some((file) => file.group === "reports"), false);
+      const res = await fetch(baseUrl + "/api/doc?file=reports/outside.md");
+      assert.equal(res.status, 400);
+    });
+  });
+});
+
 test("GET /api/doc enforces safe extension allowlist and blocks symlink escapes", async () => {
   await withTempDirAsync(async (tmp) => {
     runCli(["init", "--root", tmp, "--project", "Doc Security Test"]);

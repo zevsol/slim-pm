@@ -12,7 +12,8 @@ Keep context windows clean, prevent spec bloat, and maintain one shared source o
 1. Run `node <skill-dir>/scripts/pm.mjs next --json` before starting work to get the next unblocked task without reading full backlogs.
 2. Read only `docs/project/overview.md` and the single contract/note relevant to the current task.
 3. Never scan `docs/_archive/` or `docs/source/` unless the user explicitly points to a legacy section.
-4. Trivial bug fixes or pure internal refactors do **not** require touching `decisions.md` or creating new tasks.
+4. Do not scan `docs/project/reports/` by default. Read only a report named by the user or explicitly referenced by the current task or document.
+5. Trivial bug fixes or pure internal refactors do **not** require touching `decisions.md` or creating new tasks.
 
 ## 2. Single-Source Routing & Line Caps
 
@@ -23,6 +24,7 @@ Keep context windows clean, prevent spec bloat, and maintain one shared source o
 | `docs/project/tasks.json` | **Single source** for status, priority (`P0/P1/P2`) & deps | Mutate only via `pm.mjs` |
 | `docs/project/roadmap.markmap.md` | Auto-generated Markmap mindmap | **Never edit by hand**; rebuilt by `pm.mjs` |
 | `docs/project/notes/<id>.md` | Scratch notes for an active `doing` task (<= 50 lines) | Create on demand; never pre-create for `todo` |
+| `docs/project/reports/*.md` | Long investigations and architecture reviews (no line cap) | Create on demand. Task links must resolve inside the workspace. |
 
 ### Key CLI Commands (`node <skill-dir>/scripts/pm.mjs <cmd>`)
 > If installed via npm, you can also invoke any command as `npx slim-pm <cmd>`.

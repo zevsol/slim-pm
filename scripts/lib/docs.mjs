@@ -229,6 +229,20 @@ export function listProjectDocs(paths) {
       }
     }
   }
+  if (fs.existsSync(paths.reportsDir) && fs.lstatSync(paths.reportsDir).isDirectory()) {
+    const reports = fs.realpathSync(paths.reportsDir);
+    if (pathIsInside(fs.realpathSync(paths.projectDir), reports)) {
+      const names = fs.readdirSync(reports).filter((name) => name.endsWith(".md")).sort();
+      for (const name of names) {
+        const file = path.join(reports, name);
+        if (!fs.lstatSync(file).isFile()) continue;
+        files.push({
+          name: `reports/${name}`, path: toRel(path.join(paths.reportsDir, name)),
+          group: "reports", lineCount: countFileLines(file), lineCap: null
+        });
+      }
+    }
+  }
   const decisions = fs.existsSync(paths.decisionsPath)
     ? parseDecisionsMarkdown(fs.readFileSync(paths.decisionsPath, "utf8"))
     : [];

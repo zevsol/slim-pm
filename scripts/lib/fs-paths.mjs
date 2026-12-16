@@ -78,7 +78,8 @@ export function resolvePaths(flags) {
     markmapPath: path.join(projectDir, "roadmap.markmap.md"),
     overviewPath: path.join(projectDir, "overview.md"),
     decisionsPath: path.join(projectDir, "decisions.md"),
-    notesDir: path.join(projectDir, "notes")
+    notesDir: path.join(projectDir, "notes"),
+    reportsDir: path.join(projectDir, "reports")
   };
 }
 
