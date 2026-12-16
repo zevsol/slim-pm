@@ -7,7 +7,8 @@
 - **Goal**: Zero-dependency, local-first project management + Doc Guard for AI Coding Agents.
 - **Distribution**: Dual-mode repo — standard Agent Skill (`SKILL.md` + `scripts/pm.mjs` + `resources/`) and zero-dep npm CLI (`npx slim-pm` or `npx github:zevsol/slim-pm`).
 - **Tech Stack**: Node.js >= 18 ESM, built-in stdlib only (`node:fs`, `node:http`, `node:path`, `node:url`, `node:os`, `node:test`).
-- **Current Stage**: `P1`–`P6` done; `P8`/`P9` (engineering, agent-env, UI redesign) in progress, gated by `P8.9`; `P7` release follows (`DEC-019`).
+- **当前主线**：P15 全局重审、设计与实现。先读 [产品定义研究稿](product-definition.md)，按需查看 [核验与待议问题](notes/p15-2.md)、[历史交接](notes/p15-1.md) 与 [原始路线](../history/pre-p15/roadmap.markmap.md)。
+- P1–P14 停止调度。下表保留原验收口径，P8/P9 的汇总完成标记不代表整阶段验收。上方定位描述现有产品，未来定义待验证。
 
 ## 2. Stage Acceptance Gates (Real Verification Required)
 

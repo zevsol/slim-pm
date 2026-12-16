@@ -136,3 +136,8 @@
 - **Decision**: Keep schema v1 and accept versionless ledgers. Reject newer schemas before writes. Preserve existing `tasks.json` and `updatedAt` on ordinary `init` and `build`, writing `roadmap.markmap.md` only when missing or stale.
 - **Reason**: Avoid dirty diffs and spurious optimistic-lock conflicts from read/sync commands. Use same-directory atomic replacement with bounded Windows retries for individual files and retain the existing `updatedAt` conflict check.
 - **Linked Task**: `P8.17`
+
+### DEC-024 | 2026-12-15 | P15 接续既有研发
+- **Decision**: P1–P14 原账本留存于 `docs/history/pre-p15/`，旧路线未完成叶子以 `dropped` 退出调度。P15 以 Task 和按需 Note 接续，研究与图稿作输入，历史排期不再驱动工作。
+- **Reason**: 保留原状态与依赖，允许跨主题推进，避免独立维护多份工作队列。现行工程契约及正式归档设计不变。
+- **Linked Task**: `P15.1`
