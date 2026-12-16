@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { REPO_ROOT, PM_SCRIPT, withTempDirAsync, runCli, runCliJson, runCliExpectFail, readTasks, withUiServer, filesUnder } from "./helpers.mjs";
+import { pathToFileURL } from "node:url";
+import { formatListenError } from "../scripts/lib/server.mjs";
+import { REPO_ROOT, PM_SCRIPT, withTempDir, withTempDirAsync, runCli, runCliJson, runCliExpectFail, readTasks, withUiServer, filesUnder } from "./helpers.mjs";
 
 function requestRawPath(baseUrl, requestPath) {
   return new Promise((resolve, reject) => {
@@ -602,5 +604,120 @@ test("P6.4 command center APIs preview installs and decisions before applying", 
       const noCsrf = await post("/api/decision/preview", decisionBody, "");
       assert.equal(noCsrf.status, 403);
     });
+  });
+});
+
+test("pure CLI commands do not load server.mjs until cmd === ui", () => {
+  withTempDir((tmp) => {
+    const runtimeDir = path.join(tmp, "runtime");
+    const projectDir = path.join(tmp, "project");
+    fs.mkdirSync(path.join(runtimeDir, "scripts", "lib"), { recursive: true });
+    fs.mkdirSync(projectDir, { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, "package.json"), path.join(runtimeDir, "package.json"));
+    fs.copyFileSync(path.join(REPO_ROOT, "scripts", "pm.mjs"), path.join(runtimeDir, "scripts", "pm.mjs"));
+    for (const file of fs.readdirSync(path.join(REPO_ROOT, "scripts", "lib"))) {
+      if (!file.endsWith(".mjs")) continue;
+      fs.copyFileSync(
+        path.join(REPO_ROOT, "scripts", "lib", file),
+        path.join(runtimeDir, "scripts", "lib", file)
+      );
+    }
+    fs.writeFileSync(
+      path.join(runtimeDir, "scripts", "lib", "server.mjs"),
+      'throw new Error("server.mjs must not be loaded by pure CLI commands");\n',
+      "utf8"
+    );
+
+    const runtimePm = path.join(runtimeDir, "scripts", "pm.mjs");
+    assert.match(runCli(["--version"], runtimePm).trim(), /^\d+\.\d+\.\d+/);
+    runCli(["init", "--root", projectDir, "--project", "Lazy UI Test"], runtimePm);
+    const nextPayload = runCliJson(["next", "--root", projectDir, "--json"], runtimePm);
+    assert.ok(nextPayload.readyCount > 0);
+    assert.match(runCli(["list", "--root", projectDir], runtimePm), /Progress:/);
+    const doctorPayload = runCliJson(["doctor", "--root", projectDir, "--json"], runtimePm);
+    assert.equal(doctorPayload.ok, true);
+    assert.match(runCli(["build", "--root", projectDir], runtimePm), /Built/);
+
+    const invalidPortErr = runCliExpectFail(["ui", "--root", projectDir, "--port", "99999"], runtimePm);
+    assert.match(invalidPortErr, /Invalid port: 99999/);
+
+    const uiLoadErr = runCliExpectFail(["ui", "--root", projectDir], runtimePm);
+    assert.match(uiLoadErr, /server\.mjs must not be loaded by pure CLI commands/);
+  });
+});
+
+test("formatListenError returns friendly degraded guidance for restricted port errors", () => {
+  const epermMsg = formatListenError(Object.assign(new Error("listen EPERM"), { code: "EPERM" }), 4173);
+  assert.match(epermMsg, /127\.0\.0\.1:4173/);
+  assert.match(epermMsg, /EPERM/);
+  assert.match(epermMsg, /slim-pm list/);
+  assert.match(epermMsg, /slim-pm next/);
+  assert.match(epermMsg, /slim-pm doctor/);
+  assert.match(epermMsg, /ssh -L 4173:127\.0\.0\.1:4173/);
+
+  const privilegedMsg = formatListenError(Object.assign(new Error("listen EACCES"), { code: "EACCES" }), 80);
+  assert.match(privilegedMsg, /EACCES/);
+  assert.match(privilegedMsg, /elevated privileges/);
+  assert.match(privilegedMsg, /--port 4173/);
+  assert.match(privilegedMsg, /ssh -L 80:127\.0\.0\.1:80/);
+
+  const unprivilegedEacces = formatListenError(Object.assign(new Error("listen EACCES"), { code: "EACCES" }), 4173);
+  assert.match(unprivilegedEacces, /EACCES/);
+  assert.equal(unprivilegedEacces.includes("elevated privileges"), false);
+
+  const addrNotAvail = formatListenError(Object.assign(new Error("listen EADDRNOTAVAIL"), { code: "EADDRNOTAVAIL" }), 0);
+  assert.match(addrNotAvail, /EADDRNOTAVAIL/);
+  assert.match(addrNotAvail, /ssh -L 4173:127\.0\.0\.1:4173/);
+
+  assert.equal(
+    formatListenError(Object.assign(new Error("in use"), { code: "EADDRINUSE" }), 4173),
+    "Port 4173 is already in use. Try --port 4174."
+  );
+  assert.equal(
+    formatListenError(Object.assign(new Error("in use"), { code: "EADDRINUSE" }), 65535),
+    "Port 65535 is already in use."
+  );
+  assert.equal(formatListenError(new Error("boom"), 4173), "boom");
+});
+
+test("ui server exits cleanly with degraded hint when listen emits EPERM or EACCES", () => {
+  withTempDir((tmp) => {
+    runCli(["init", "--root", tmp, "--project", "Restricted Port Test"]);
+    const serverUrl = pathToFileURL(path.join(REPO_ROOT, "scripts", "lib", "server.mjs")).href;
+    const pathsUrl = pathToFileURL(path.join(REPO_ROOT, "scripts", "lib", "fs-paths.mjs")).href;
+
+    for (const code of ["EPERM", "EACCES"]) {
+      const script = [
+        'import http from "node:http";',
+        `import { startUiServer } from ${JSON.stringify(serverUrl)};`,
+        `import { resolvePaths } from ${JSON.stringify(pathsUrl)};`,
+        "http.Server.prototype.listen = function () {",
+        `  const err = Object.assign(new Error("listen ${code}: operation not permitted"), { code: ${JSON.stringify(code)} });`,
+        '  queueMicrotask(() => this.emit("error", err));',
+        "  return this;",
+        "};",
+        `startUiServer(resolvePaths({ root: ${JSON.stringify(tmp)} }), 4173, false, "auto");`
+      ].join("\n");
+
+      let failed = null;
+      try {
+        execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+          cwd: REPO_ROOT,
+          encoding: "utf8"
+        });
+      } catch (err) {
+        failed = err;
+      }
+      assert.ok(failed, `Expected startUiServer to exit non-zero on ${code}`);
+      assert.equal(failed.status, 1);
+      const stderr = String(failed.stderr || "");
+      assert.match(stderr, /\[slim-pm\] Error:/);
+      assert.match(stderr, new RegExp(code));
+      assert.match(stderr, /slim-pm list/);
+      assert.match(stderr, /slim-pm next/);
+      assert.match(stderr, /slim-pm doctor/);
+      assert.match(stderr, /ssh -L 4173:127\.0\.0\.1:4173/);
+      assert.equal(stderr.includes("Unhandled 'error' event"), false);
+    }
   });
 });

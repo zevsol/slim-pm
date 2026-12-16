@@ -193,6 +193,27 @@ function assertSafePostRequest(req, expectedToken, expectedPort) {
   }
 }
 
+export function formatListenError(err, port) {
+  const code = err && typeof err === "object" ? err.code : "";
+  if (code === "EADDRINUSE") {
+    const hint = port < 65535 ? ` Try --port ${port + 1}.` : "";
+    return `Port ${port} is already in use.${hint}`;
+  }
+  if (code === "EPERM" || code === "EACCES" || code === "EADDRNOTAVAIL") {
+    const displayPort = port > 0 ? port : 4173;
+    const privilegeHint =
+      code === "EACCES" && port > 0 && port < 1024
+        ? ` Port ${port} requires elevated privileges; try an unprivileged port such as --port 4173.`
+        : "";
+    return (
+      `Unable to start local Web UI on 127.0.0.1:${port} (${code}: local port binding is restricted in this environment).` +
+      `${privilegeHint} Other CLI commands are unaffected — use \`slim-pm list\`, \`slim-pm next\`, or \`slim-pm doctor\` directly.` +
+      ` In headless or remote environments, run the UI where local ports are allowed or use SSH port forwarding (e.g. \`ssh -L ${displayPort}:127.0.0.1:${displayPort} <host>\`).`
+    );
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
 export function startUiServer(paths, port = 4173, allowFallback = false, defaultLang = "auto") {
   const requestedPort = port;
   let currentPort = port;
@@ -406,10 +427,8 @@ export function startUiServer(paths, port = 4173, allowFallback = false, default
         server.listen(currentPort, "127.0.0.1");
         return;
       }
-      const hint = currentPort < 65535 ? ` Try --port ${currentPort + 1}.` : "";
-      fail(`Port ${currentPort} is already in use.${hint}`);
     }
-    fail(err instanceof Error ? err.message : String(err));
+    fail(formatListenError(err, currentPort));
   });
 
   server.on("listening", () => {

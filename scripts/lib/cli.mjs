@@ -7,7 +7,6 @@ import { initProject, buildMarkmap, applySetStatus, applyAddTask, applyEditTask,
 import { detectImportFormat, parseMarkdownImport, parseJsonImport, applyImportTasks } from "./import.mjs";
 import { runDoctor, printDoctorReport } from "./doctor.mjs";
 import { installSkill } from "./install.mjs";
-import { startUiServer } from "./server.mjs";
 
 function printTree(tree, filters = {}) {
   const filterStatus = filters.status || null;
@@ -332,6 +331,7 @@ export async function main() {
       if (!Number.isInteger(port) || port < 0 || port > 65535) fail(`Invalid port: ${flags.port}`);
       const lang = flags.lang !== undefined ? String(flags.lang).trim().toLowerCase() : "auto";
       if (!["auto", "zh", "en"].includes(lang)) fail(`Invalid lang "${flags.lang}". Allowed: auto, zh, en`);
+      const { startUiServer } = await import("./server.mjs");
       startUiServer(paths, port, !hasExplicitPort, lang);
       return;
     }

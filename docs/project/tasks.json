@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-16T19:52:32.068+08:00",
+  "updatedAt": "2026-12-16T21:07:27.236+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1536,8 +1536,8 @@
       "id": "P8.24",
       "parent": "P8",
       "title": "Web UI 按需懒加载与无头/受限端口环境友好降级提示",
-      "status": "todo",
-      "note": "落地 Q5 方案 3（Skill 不含 UI、主包保留 ~248KB Web UI）：1) cli.mjs 改为仅在 cmd === ui 时动态 import('./server.mjs')，使纯 CLI 命令零 HTTP 模块开销；2) server.mjs 遇到 EPERM/EACCES 等端口监听受限错误时输出友好降级提示（引导使用 list/next/doctor 或 SSH 端口转发，不扩散影响其他 CLI 能力）；3) 补全单测验证",
+      "status": "done",
+      "note": "cli.mjs 动态懒加载 ./server.mjs（仅 cmd === ui），server.mjs 新增 formatListenError 处理 EPERM/EACCES/EADDRNOTAVAIL 受限端口友好降级提示，并补全 test/server.test.mjs 3 项单测；已通过 node --check、npm run check、node --test（80 pass/0 fail）、npm pack --dry-run 与 pm build。",
       "priority": "P2",
       "dependsOn": [
         "P8.5"
