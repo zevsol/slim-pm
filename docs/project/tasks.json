@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-16T19:01:19.628+08:00",
+  "updatedAt": "2026-12-16T19:52:32.068+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1455,8 +1455,8 @@
       "id": "P8.19",
       "parent": "P8",
       "title": "补充 Node.js >= 18 启动版本检测、doctor 运行时报告与非 Node 项目说明",
-      "status": "todo",
-      "note": "在 scripts/pm.mjs 动态加载 cli.mjs 前校验 process.versions.node >= 18 并输出友好报错；doctor 输出当前 Node 版本；SKILL.md 补充无 node 时的友好降级提示（禁止手改 tasks.json）；同步在 README 说明仅需 Node.js 18+ 运行时、无需 npm install 与项目 package.json",
+      "status": "done",
+      "note": "用户批准完成；补充 Node>=18 启动守卫、doctor 运行时报告、SKILL 无 node 降级提示与 README 非 Node 说明，全量检查与测试通过",
       "priority": "P2",
       "dependsOn": [
         "P8.5"

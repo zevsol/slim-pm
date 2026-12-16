@@ -8,7 +8,7 @@ One portable Node.js CLI (stdlib only) + one concise `SKILL.md` that keeps AI co
 
 ## 2-Step Quickstart
 
-Requires **Node.js 18+** (zero third-party `dependencies`).
+Requires **Node.js 18+** runtime only (zero third-party `dependencies`). Works in **any repository** (Python, Go, Rust, Java, etc.) — no `npm install` or project `package.json` required.
 
 ### Step 1 — Install
 

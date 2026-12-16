@@ -28,6 +28,7 @@ Keep context windows clean, prevent spec bloat, and maintain one shared source o
 
 ### Key CLI Commands (`node <skill-dir>/scripts/pm.mjs <cmd>`)
 > If installed via npm, you can also invoke any command as `npx slim-pm <cmd>`.
+> Requires **Node.js 18+** (runtime only; works in any repo without `package.json` or `npm install`). If `node` is missing or `< 18`, **stop and ask the user to install/upgrade Node.js 18+** — never hand-edit `docs/project/tasks.json` or `docs/project/roadmap.markmap.md`.
 
 - `init [--project "<name>"]`: Initialize `docs/project/` from starter templates.
 - `doctor [--json] [--strict] [--root <path>] [--dir <subpath>]`: Run read-only task validation, document link, line cap, decision ID, and Markmap sync checks. Warnings exit successfully by default; `--strict` treats warnings as failures.

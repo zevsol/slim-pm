@@ -3,6 +3,8 @@ import { inspectTasks } from "./tasks-core.mjs";
 import { inspectMarkmapSync } from "./markmap.mjs";
 import { inspectDocLineCaps, inspectDocLinks, inspectDecisionFormat } from "./docs.mjs";
 
+const MIN_NODE_MAJOR = 18;
+
 const projectChecks = [
   { id: "doc-line-caps", inspect: inspectDocLineCaps },
   { id: "doc-links", inspect: inspectDocLinks, requiresTasks: true },
@@ -20,11 +22,18 @@ export function runDoctor(paths, strict) {
 
   const errors = checks.filter((check) => check.status === "error");
   const warnings = checks.filter((check) => check.status === "warning");
-  return { ok: errors.length === 0 && (!strict || warnings.length === 0), errors, warnings, checks };
+  const runtime = {
+    node: process.version || (process.versions?.node ? `v${process.versions.node}` : "unknown"),
+    minNodeMajor: MIN_NODE_MAJOR
+  };
+  return { ok: errors.length === 0 && (!strict || warnings.length === 0), runtime, errors, warnings, checks };
 }
 
 export function printDoctorReport(report) {
   const icons = { pass: "✅", warning: "⚠️", error: "❌", skipped: "⚠️" };
+  if (report.runtime) {
+    console.log(`[slim-pm] Runtime: Node.js ${report.runtime.node} (requires >=${report.runtime.minNodeMajor})`);
+  }
   for (const check of report.checks) {
     console.log(`${icons[check.status]} ${check.id}: ${check.message}`);
   }
