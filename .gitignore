@@ -10,5 +10,7 @@ docs/*.html
 # Local git worktrees (for parallel agent branches)
 .worktrees/
 
-# Local Qoder CLI configuration (machine-specific, never committed)
+# Local AI agent configurations (machine-specific, never committed)
+.agents/
+.codex/
 .qoder/

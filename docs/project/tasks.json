@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-16T19:52:32.068+08:00",
+  "updatedAt": "2026-12-16T20:38:39.051+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -542,6 +542,23 @@
         "cli",
         "release",
         "refactor"
+      ]
+    },
+    {
+      "id": "P7.9",
+      "parent": "P7",
+      "title": "确定轻量版最终品牌名并完成全仓改名收口（包名、CLI、Skill 与文档）",
+      "status": "todo",
+      "note": "发版前完成：通过完整6项命名检查（域名/GitHub/npm/AI词根/CLI系统命令/形似词）确定本轻量工具最终名称（独立于二代 pivry），同步更新 package.json 包名与 bin 短别名、SKILL.md、install 目标名、UI 标题与对外文档，在 P7.1 重写 README 与 P7.3 发包前收口。",
+      "priority": "P1",
+      "tags": [
+        "release",
+        "branding",
+        "docs"
+      ],
+      "dependsOn": [
+        "P8",
+        "P9"
       ]
     },
     {
