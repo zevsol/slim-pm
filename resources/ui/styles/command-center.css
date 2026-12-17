@@ -54,6 +54,15 @@ dialog.command-center::backdrop {
 }
 .cc-panel { display: none; }
 .cc-panel.active { display: block; }
+.cc-runner-bar {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-low);
+}
+.cc-runner-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cc-runner-label { font-size: 11.5px; font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+.cc-runner-select { flex: 1; min-width: 220px; font-size: 12px; }
+.cc-runner-hint { margin: 0; font-size: 11px; color: var(--text-dim); line-height: 1.4; }
 .cc-cli-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 8px 10px; margin-bottom: 12px; border: 1px solid var(--border);

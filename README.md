@@ -13,11 +13,18 @@ Requires **Node.js 18+** runtime only (zero third-party `dependencies`). Works i
 ### Step 1 — Install
 
 ```bash
-npx slim-pm install
+npm i -g slim-pm && slim-pm install
 ```
 
-- Automatically detects `.agents/`, `.claude/`, or `.cursor/` in your workspace (or defaults to `.agents/skills/slim-pm/`).
-- Also works with `npx github:zevsol/slim-pm install` (without npm registry publication) and community skill installers (`npx skills add zevsol/slim-pm`), or run `npx slim-pm init` directly.
+| Mode | Best for | Setup | CLI Invocation |
+|---|---|---|---|
+| **Global CLI (Recommended)** | Any language repo (Python, Go, Rust, Java, etc.) & offline / sandboxed AI agents | `npm i -g slim-pm && slim-pm install` | `slim-pm <cmd>` |
+| **Project DevDependency** | Node.js projects (no global install, version-pinned per repo) | `npm i -D slim-pm && ./node_modules/.bin/slim-pm install` | `./node_modules/.bin/slim-pm <cmd>` |
+| **Zero-install (`npx`)** | Quick tryout or one-off setup | `npx slim-pm install` (or `npx github:zevsol/slim-pm install`) | `npx slim-pm <cmd>` |
+
+- `slim-pm install` writes only a thin `SKILL.md` (for `.agents/` or `.claude/`) or `.cursor/rules/slim-pm.mdc`, automatically detecting agent folders in your workspace (defaulting to `.agents/skills/slim-pm/`).
+- Installed instructions tell AI agents to invoke commands in priority order: `./node_modules/.bin/slim-pm` > `slim-pm` > `npx slim-pm` (and to ask you to run `npm i -g slim-pm` if missing — never hand-editing `tasks.json`).
+- Also works with community skill installers (`npx skills add zevsol/slim-pm`), or run `slim-pm init` directly.
 
 ### Step 2 — Ask Your AI
 
@@ -28,7 +35,7 @@ Tell your AI coding agent:
 Humans never need to memorize CLI flags — open `docs/project/roadmap.markmap.md` to view the auto-folded mindmap, or launch the built-in local web console:
 
 ```bash
-npx slim-pm ui
+slim-pm ui
 ```
 
 ## Why `slim-pm`?
@@ -50,39 +57,44 @@ npx slim-pm ui
 <details>
 <summary>CLI Reference (for AI agents &amp; power users)</summary>
 
+> Invoke with `./node_modules/.bin/slim-pm`, global `slim-pm`, or `npx slim-pm`.
+
 ```bash
-# Install skill/rules into AI agent directories
-npx slim-pm install [--target auto|agents|claude|cursor|all] [--global] [--force] [--dry-run]
+# Install thin skill/rules into AI agent directories
+slim-pm install [--target auto|agents|claude|cursor|all] [--global] [--force] [--dry-run]
 
 # Initialize docs/project/ in a workspace
-npx slim-pm init [--project "My App"] [--force]
+slim-pm init [--project "My App"] [--force]
 
 # Query unblocked tasks (AI-friendly compact JSON)
-npx slim-pm next --json
+slim-pm next --json
 
 # Print full task tree (optionally filtered by status, priority, tag, or keyword)
-npx slim-pm list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag ui] [--search auth]
+slim-pm list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag ui] [--search auth]
 
 # Add a subtask (auto-increments ID: P1 -> P1.1, P1.2...)
-npx slim-pm add P1 "Implement auth flow" --priority P0 --depends P1.1 --tags auth,api --doc "docs/auth.md" --note "JWT + smoke test"
+slim-pm add P1 "Implement auth flow" --priority P0 --depends P1.1 --tags auth,api --doc "docs/auth.md" --note "JWT + smoke test"
 
 # Edit any task (title, tags, linked doc, priority, note, fold)
-npx slim-pm edit P1.1 --tags auth,core --doc "DEC-002" --note "Updated scope"
+slim-pm edit P1.1 --tags auth,core --doc "DEC-002" --note "Updated scope"
 
 # Remove a task (--force deletes subtrees and cleans dangling dependsOn)
-npx slim-pm remove P1.3 [--force]
+slim-pm remove P1.3 [--force]
 
 # Update leaf status / priority / dependencies & rebuild Markmap
-npx slim-pm set P1.1 done --note "Verified locally"
+slim-pm set P1.1 review --note "Verified locally"
 
 # Split a coarse leaf task into numbered subtasks
-npx slim-pm split P1.2 "Write API test" "Verify build"
+slim-pm split P1.2 "Write API test" "Verify build"
 
 # Validate tasks.json and rebuild roadmap.markmap.md
-npx slim-pm build
+slim-pm build
+
+# Run read-only project health & doc-guard checks
+slim-pm doctor [--json] [--strict]
 
 # Start local single-page Web UI (default: http://127.0.0.1:4173)
-npx slim-pm ui [--port 4173]
+slim-pm ui [--port 4173]
 ```
 
 Global options: `--root <workspacePath>`, `--dir <subpath>` (default `docs/project`), `-h`/`--help`, `-v`/`--version`.

@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, filesUnder } from "./helpers.mjs";
+import { CLI_PREFIX_OPTIONS, DEFAULT_CLI_PREFIX, formatCliCommand, normalizeCliPrefix } from "../resources/ui/js/base/cli-text.js";
 import { createTranslator } from "../resources/ui/js/base/i18n.js";
 import { commandCenterTemplate } from "../resources/ui/js/commands/template.js";
 import { createQueryCommands } from "../resources/ui/js/commands/query-commands.js";
+import { createSetupCommands } from "../resources/ui/js/commands/setup-commands.js";
+import { createTaskCommands } from "../resources/ui/js/commands/task-commands.js";
 import { drawerTemplate } from "../resources/ui/js/drawer/template.js";
 import { renderMetrics } from "../resources/ui/js/metrics.js";
 import { createWorkspace, DEFAULT_FILTERS } from "../resources/ui/js/model/workspace.js";
@@ -297,6 +300,8 @@ test("mounted component templates preserve command tabs, the assignee field and 
   const tabs = [...commandCenterTemplate.matchAll(/data-cc-tab="([^"]+)" role="tab"/g)].map((match) => match[1]);
   assert.deepEqual(tabs, ["add", "set", "edit", "split", "remove", "next", "list", "install", "build", "init", "ui"]);
   assert.match(commandCenterTemplate, /id="ccSearchInput"[^>]*type="search"/);
+  assert.match(commandCenterTemplate, /id="ccCliPrefix"/);
+  assert.match(commandCenterTemplate, /id="ccPrefixHint"/);
   assert.match(drawerTemplate, /for="dAssignee"/);
   assert.match(drawerTemplate, /id="dAssignee"[^>]*placeholder="@zevsol \/ Codex"/);
   assert.match(drawerTemplate, /id="dTitle"[^>]*required/);
@@ -309,7 +314,7 @@ test("review-first guidance agrees across the runnable Next command, AGENTS and 
   assert.ok(agents.includes("set <id> review"));
   assert.match(agents, /Never mark a task .done. unilaterally/);
   assert.ok(skill.includes("todo -> doing -> review -> done"));
-  assert.ok(skill.includes("pm.mjs set <id> review"));
+  assert.ok(skill.includes("slim-pm set <id> review"));
   for (const [lang, expected] of [
     ["en", /set the task status to review for human review/],
     ["zh", /设为 review 等待人工审查/]
@@ -328,4 +333,52 @@ test("review-first guidance agrees across the runnable Next command, AGENTS and 
     assert.match(document.getElementById("ccNextPrompt").value, expected);
     assert.equal(document.getElementById("ccNextCopy").disabled, false);
   }
+});
+
+test("Command Center CLI previews follow the Route X tiered runner prefix", () => {
+  assert.deepEqual(
+    CLI_PREFIX_OPTIONS.map((opt) => opt.value),
+    ["./node_modules/.bin/slim-pm", "slim-pm", "npx slim-pm"]
+  );
+  assert.equal(DEFAULT_CLI_PREFIX, "slim-pm");
+  assert.equal(normalizeCliPrefix("./node_modules/.bin/slim-pm"), "./node_modules/.bin/slim-pm");
+  assert.equal(normalizeCliPrefix("npx slim-pm"), "npx slim-pm");
+  assert.equal(normalizeCliPrefix("untrusted-cmd"), DEFAULT_CLI_PREFIX);
+  assert.equal(formatCliCommand("./node_modules/.bin/slim-pm", "next", "--json"), "./node_modules/.bin/slim-pm next --json");
+
+  let prefix = "./node_modules/.bin/slim-pm";
+  const document = makeDocument();
+  document.querySelectorAll = (selector) => {
+    if (selector.endsWith(":checked")) return [{ value: "agents" }];
+    return [];
+  };
+  document.getElementById("ccListStatus").value = "all";
+  document.getElementById("ccListPriority").value = "all";
+  document.getElementById("ccAddParent").value = "P1";
+  document.getElementById("ccAddTitle").value = "Add tests";
+  document.getElementById("ccSetTask").value = "P1.1";
+  document.getElementById("ccSetStatus").value = "review";
+  document.getElementById("ccEditTask").value = "P1.1";
+  document.getElementById("ccSplitTask").value = "P1.1";
+  document.getElementById("ccRemoveTask").value = "P1.1";
+
+  const query = createQueryCommands({ document, t, getCliPrefix: () => prefix, getTasks: () => ({ roots: [], allTags: [] }) });
+  const setup = createSetupCommands({ document, t, getCliPrefix: () => prefix, getProject: () => ({}) });
+  const tasks = createTaskCommands({ document, t, getCliPrefix: () => prefix, getTasks: () => ({ roots: [] }) });
+
+  query.updatePreview();
+  setup.updatePreview();
+  tasks.updatePreview();
+  assert.equal(document.getElementById("ccNextCmd").textContent, "./node_modules/.bin/slim-pm next --json");
+  assert.equal(document.getElementById("ccBuildCmd").textContent, "./node_modules/.bin/slim-pm build");
+  assert.equal(document.getElementById("ccInstallCmd").textContent, "./node_modules/.bin/slim-pm install --target agents");
+  assert.equal(document.getElementById("ccSetCmd").textContent, "./node_modules/.bin/slim-pm set P1.1 review");
+
+  prefix = "npx slim-pm";
+  query.updatePreview();
+  setup.updatePreview();
+  tasks.updatePreview();
+  assert.equal(document.getElementById("ccNextCmd").textContent, "npx slim-pm next --json");
+  assert.equal(document.getElementById("ccBuildCmd").textContent, "npx slim-pm build");
+  assert.equal(document.getElementById("ccAddCmd").textContent, 'npx slim-pm add P1 "Add tests"');
 });

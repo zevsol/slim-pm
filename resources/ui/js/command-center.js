@@ -1,4 +1,5 @@
-import { mountBefore, setTextLabels } from "./shared/dom.js";
+import { CLI_PREFIX_OPTIONS, DEFAULT_CLI_PREFIX, normalizeCliPrefix } from "./base/cli-text.js";
+import { fillSelectOptions, mountBefore, setTextLabels } from "./shared/dom.js";
 import { commandCenterTemplate } from "./commands/template.js";
 import { createTaskCommands } from "./commands/task-commands.js";
 import { createQueryCommands } from "./commands/query-commands.js";
@@ -6,6 +7,8 @@ import { createSetupCommands } from "./commands/setup-commands.js";
 
 const labels = {
   "ccTitle": "commandCenter",
+  "ccPrefixLabel": "ccPrefixLabel",
+  "ccPrefixHint": "ccPrefixHint",
   "ccGroupTask": "ccGroupTask",
   "ccGroupQuery": "ccGroupQuery",
   "ccGroupSetup": "ccGroupSetup",
@@ -23,18 +26,20 @@ const labels = {
 };
 
 export function createCommandCenter({
-  document, origin, t, dialogs, getProject, getLanguage, request, writeActions, applyList, copyText, toast
+  document, origin, t, dialogs, getProject, getLanguage, defaultCliPrefix, request, writeActions, applyList, copyText, toast
 }) {
   let activeCommandTab = "add";
+  let cliPrefix = normalizeCliPrefix(defaultCliPrefix);
   let dialog;
   const getTasks = () => getProject().tasks;
+  const getCliPrefix = () => cliPrefix;
   const closeDialog = () => dialog.close();
-  const taskCommands = createTaskCommands({ document, t, getTasks, writeActions, toast, setCommandCenterError });
+  const taskCommands = createTaskCommands({ document, t, getTasks, getCliPrefix, writeActions, toast, setCommandCenterError });
   const queryCommands = createQueryCommands({
-    document, t, getTasks, getLanguage, request, applyList, closeDialog, copyText, setCommandCenterError
+    document, t, getTasks, getLanguage, getCliPrefix, request, applyList, closeDialog, copyText, setCommandCenterError
   });
   const setupCommands = createSetupCommands({
-    document, t, getProject, origin, request, rebuild: writeActions.rebuild, toast, setCommandCenterError
+    document, t, getProject, getCliPrefix, origin, request, rebuild: writeActions.rebuild, toast, setCommandCenterError
   });
   const groups = [taskCommands, queryCommands, setupCommands];
 
@@ -54,6 +59,11 @@ export function createCommandCenter({
 
   function render() {
     setTextLabels(document, labels, t);
+    const prefixSelect = document.getElementById("ccCliPrefix");
+    if (prefixSelect) {
+      fillSelectOptions(prefixSelect, CLI_PREFIX_OPTIONS.map((opt) => ({ value: opt.value, label: t(opt.labelKey) })));
+      prefixSelect.value = cliPrefix;
+    }
     document.getElementById("ccSearchInput").placeholder = t("ccSearchPh");
     document.getElementById("ccClose").setAttribute("aria-label", t("ccClose"));
     for (const button of dialog.querySelectorAll("[data-cc-copy-cmd]")) button.textContent = t("ccCopyCmd");
@@ -95,6 +105,13 @@ export function createCommandCenter({
     dialog = mountBefore(anchor, commandCenterTemplate);
     dialogs.mount(dialog);
     document.getElementById("ccClose").onclick = closeDialog;
+    const prefixSelect = document.getElementById("ccCliPrefix");
+    if (prefixSelect) {
+      prefixSelect.addEventListener("change", (e) => {
+        cliPrefix = normalizeCliPrefix(e.target.value);
+        updatePreviews();
+      });
+    }
     for (const button of dialog.querySelectorAll("[data-cc-tab]")) {
       button.onclick = () => selectCommandTab(button.dataset.ccTab);
     }

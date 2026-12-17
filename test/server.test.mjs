@@ -7,7 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { formatListenError } from "../scripts/lib/server.mjs";
+import { detectDefaultCliPrefix, formatListenError } from "../scripts/lib/server.mjs";
 import { REPO_ROOT, PM_SCRIPT, withTempDir, withTempDirAsync, runCli, runCliJson, runCliExpectFail, readTasks, withUiServer, filesUnder } from "./helpers.mjs";
 
 function requestRawPath(baseUrl, requestPath) {
@@ -736,5 +736,44 @@ test("ui server exits cleanly with degraded hint when listen emits EPERM or EACC
       assert.match(stderr, /ssh -L 4173:127\.0\.0\.1:4173/);
       assert.equal(stderr.includes("Unhandled 'error' event"), false);
     }
+  });
+});
+
+test("detectDefaultCliPrefix follows local bin > global PATH > npx fallback precedence", () => {
+  withTempDir((tmp) => {
+    const projectDir = path.join(tmp, "project");
+    const globalBin = path.join(tmp, "global-bin");
+    const npxCacheBin = path.join(tmp, "npm-cache", "_npx", "abc123", "node_modules", ".bin");
+    const localBin = path.join(projectDir, "node_modules", ".bin");
+    const delim = process.platform === "win32" ? ";" : ":";
+    fs.mkdirSync(projectDir, { recursive: true });
+    fs.mkdirSync(globalBin, { recursive: true });
+    fs.mkdirSync(npxCacheBin, { recursive: true });
+
+    const binName = process.platform === "win32" ? "slim-pm.cmd" : "slim-pm";
+    const writeBin = (dir) => {
+      const target = path.join(dir, binName);
+      fs.writeFileSync(target, "#!/bin/sh\n", "utf8");
+      if (process.platform !== "win32") fs.chmodSync(target, 0o755);
+    };
+
+    // Neither local nor global -> npx fallback
+    assert.equal(detectDefaultCliPrefix(projectDir, globalBin, process.platform), "npx slim-pm");
+
+    // Transient npx cache bin on PATH must NOT be misclassified as global install
+    writeBin(npxCacheBin);
+    assert.equal(detectDefaultCliPrefix(projectDir, [npxCacheBin, globalBin].join(delim), process.platform), "npx slim-pm");
+
+    // Global on PATH (even when npx cache precedes it) -> slim-pm
+    writeBin(globalBin);
+    assert.equal(detectDefaultCliPrefix(projectDir, [npxCacheBin, globalBin].join(delim), process.platform), "slim-pm");
+
+    // Both local bin and global/npx on PATH -> project-local bin wins
+    fs.mkdirSync(localBin, { recursive: true });
+    writeBin(localBin);
+    assert.equal(
+      detectDefaultCliPrefix(projectDir, [npxCacheBin, globalBin].join(delim), process.platform),
+      "./node_modules/.bin/slim-pm"
+    );
   });
 });

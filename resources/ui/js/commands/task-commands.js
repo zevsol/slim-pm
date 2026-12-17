@@ -1,4 +1,4 @@
-import { quoteCli } from "../base/cli-text.js";
+import { DEFAULT_CLI_PREFIX, formatCliCommand, quoteCli } from "../base/cli-text.js";
 import { STATUS_KEYS } from "../base/constants.js";
 import { statusLabel } from "../base/i18n.js";
 import { findNodeById, flattenNodes } from "../model/selectors.js";
@@ -43,7 +43,7 @@ const labels = {
   ccRemoveRun: "btnDelete",
 };
 
-export function createTaskCommands({ document, t, getTasks, writeActions, toast, setCommandCenterError }) {
+export function createTaskCommands({ document, t, getTasks, getCliPrefix = () => DEFAULT_CLI_PREFIX, writeActions, toast, setCommandCenterError }) {
   function renderLabels() {
     setTextLabels(document, labels, t);
     const prioOpts = [
@@ -73,35 +73,36 @@ export function createTaskCommands({ document, t, getTasks, writeActions, toast,
 
   function updatePreview() {
     const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
-    const addParts = ["npx slim-pm add", document.getElementById("ccAddParent").value || "root", quoteCli(document.getElementById("ccAddTitle").value || "New Task")];
-    if (document.getElementById("ccAddPriority").value) addParts.push("--priority " + document.getElementById("ccAddPriority").value);
-    if (document.getElementById("ccAddTags").value.trim()) addParts.push("--tags " + quoteCli(document.getElementById("ccAddTags").value.trim()));
-    if (document.getElementById("ccAddDoc").value.trim()) addParts.push("--doc " + quoteCli(document.getElementById("ccAddDoc").value.trim()));
-    if (document.getElementById("ccAddNote").value.trim()) addParts.push("--note " + quoteCli(document.getElementById("ccAddNote").value.trim()));
-    setTxt("ccAddCmd", addParts.join(" "));
+    const prefix = getCliPrefix();
+    const addArgs = [document.getElementById("ccAddParent").value || "root", quoteCli(document.getElementById("ccAddTitle").value || "New Task")];
+    if (document.getElementById("ccAddPriority").value) addArgs.push("--priority " + document.getElementById("ccAddPriority").value);
+    if (document.getElementById("ccAddTags").value.trim()) addArgs.push("--tags " + quoteCli(document.getElementById("ccAddTags").value.trim()));
+    if (document.getElementById("ccAddDoc").value.trim()) addArgs.push("--doc " + quoteCli(document.getElementById("ccAddDoc").value.trim()));
+    if (document.getElementById("ccAddNote").value.trim()) addArgs.push("--note " + quoteCli(document.getElementById("ccAddNote").value.trim()));
+    setTxt("ccAddCmd", formatCliCommand(prefix, "add", ...addArgs));
 
-    const setParts = ["npx slim-pm set", document.getElementById("ccSetTask").value || "<id>", document.getElementById("ccSetStatus").value || "doing"];
+    const setArgs = [document.getElementById("ccSetTask").value || "<id>", document.getElementById("ccSetStatus").value || "doing"];
     const setPrio = document.getElementById("ccSetPriority").value;
-    if (setPrio && setPrio !== "__keep__") setParts.push("--priority " + (setPrio || "none"));
-    if (document.getElementById("ccSetNote").value.trim()) setParts.push("--note " + quoteCli(document.getElementById("ccSetNote").value.trim()));
-    setTxt("ccSetCmd", setParts.join(" "));
+    if (setPrio && setPrio !== "__keep__") setArgs.push("--priority " + (setPrio || "none"));
+    if (document.getElementById("ccSetNote").value.trim()) setArgs.push("--note " + quoteCli(document.getElementById("ccSetNote").value.trim()));
+    setTxt("ccSetCmd", formatCliCommand(prefix, "set", ...setArgs));
 
-    const editParts = ["npx slim-pm edit", document.getElementById("ccEditTask").value || "<id>"];
-    if (document.getElementById("ccEditTitle").value.trim()) editParts.push("--title " + quoteCli(document.getElementById("ccEditTitle").value.trim()));
-    editParts.push("--priority " + (document.getElementById("ccEditPriority").value || "none"));
-    if (document.getElementById("ccEditTags").value.trim()) editParts.push("--tags " + quoteCli(document.getElementById("ccEditTags").value.trim()));
-    if (document.getElementById("ccEditDoc").value.trim()) editParts.push("--doc " + quoteCli(document.getElementById("ccEditDoc").value.trim()));
-    if (document.getElementById("ccEditNote").value.trim()) editParts.push("--note " + quoteCli(document.getElementById("ccEditNote").value.trim()));
-    editParts.push(document.getElementById("ccEditFold").checked ? "--fold" : "--unfold");
-    setTxt("ccEditCmd", editParts.join(" "));
+    const editArgs = [document.getElementById("ccEditTask").value || "<id>"];
+    if (document.getElementById("ccEditTitle").value.trim()) editArgs.push("--title " + quoteCli(document.getElementById("ccEditTitle").value.trim()));
+    editArgs.push("--priority " + (document.getElementById("ccEditPriority").value || "none"));
+    if (document.getElementById("ccEditTags").value.trim()) editArgs.push("--tags " + quoteCli(document.getElementById("ccEditTags").value.trim()));
+    if (document.getElementById("ccEditDoc").value.trim()) editArgs.push("--doc " + quoteCli(document.getElementById("ccEditDoc").value.trim()));
+    if (document.getElementById("ccEditNote").value.trim()) editArgs.push("--note " + quoteCli(document.getElementById("ccEditNote").value.trim()));
+    editArgs.push(document.getElementById("ccEditFold").checked ? "--fold" : "--unfold");
+    setTxt("ccEditCmd", formatCliCommand(prefix, "edit", ...editArgs));
 
     const splitLines = document.getElementById("ccSplitTitles").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    const splitCmd = ["npx slim-pm split", document.getElementById("ccSplitTask").value || "<id>", ...(splitLines.length ? splitLines.map(quoteCli) : ['"Sub 1"', '"Sub 2"'])];
-    setTxt("ccSplitCmd", splitCmd.join(" "));
+    const splitArgs = [document.getElementById("ccSplitTask").value || "<id>", ...(splitLines.length ? splitLines.map(quoteCli) : ['"Sub 1"', '"Sub 2"'])];
+    setTxt("ccSplitCmd", formatCliCommand(prefix, "split", ...splitArgs));
 
-    const rmCmd = ["npx slim-pm remove", document.getElementById("ccRemoveTask").value || "<id>"];
-    if (document.getElementById("ccRemoveForce").checked) rmCmd.push("--force");
-    setTxt("ccRemoveCmd", rmCmd.join(" "));
+    const rmArgs = [document.getElementById("ccRemoveTask").value || "<id>"];
+    if (document.getElementById("ccRemoveForce").checked) rmArgs.push("--force");
+    setTxt("ccRemoveCmd", formatCliCommand(prefix, "remove", ...rmArgs));
   }
 
   function syncEditDefaults() {
