@@ -2,9 +2,29 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { withTempDir, runCliJson } from "./helpers.mjs";
+import { REPO_ROOT, withTempDir, runCli, runCliJson } from "./helpers.mjs";
 
-test("install writes thin SKILL.md and cursor rules across all targets with dry-run, idempotency, --force, auto detection, and global cursor warning", () => {
+function tryDirSymlink(target, linkPath) {
+  try {
+    fs.symlinkSync(target, linkPath, process.platform === "win32" ? "junction" : "dir");
+    return true;
+  } catch (err) {
+    if (process.platform === "win32" && err.code === "EPERM") return false;
+    throw err;
+  }
+}
+
+function tryFileSymlink(target, linkPath) {
+  try {
+    fs.symlinkSync(target, linkPath, "file");
+    return true;
+  } catch (err) {
+    if (process.platform === "win32" && err.code === "EPERM") return false;
+    throw err;
+  }
+}
+
+test("install writes thin SKILL.md and cursor rules across all targets with dry-run path preview, idempotency, --force, auto detection, and global cursor warning", () => {
   withTempDir((root) => {
     const tmp1 = path.join(root, "w1");
     const tmp2 = path.join(root, "w2");
@@ -15,7 +35,12 @@ test("install writes thin SKILL.md and cursor rules across all targets with dry-
 
     const expectedAll = 3;
 
-    // Dry run writes nothing
+    // Human-readable dry-run lists exact planned paths without writing to disk
+    const dryText = runCli(["install", "--target", "all", "--root", tmp1, "--dry-run"]);
+    assert.match(dryText, /\+ create: .*SKILL\.md/);
+    assert.match(dryText, /\+ create: .*slim-pm\.mdc/);
+    assert.equal(fs.existsSync(path.join(tmp1, ".agents")), false);
+
     const dry = runCliJson(["install", "--target", "all", "--root", tmp1, "--dry-run", "--json"]);
     assert.equal(dry.dryRun, true);
     assert.deepEqual(dry.targets, ["agents", "claude", "cursor"]);
@@ -41,12 +66,14 @@ test("install writes thin SKILL.md and cursor rules across all targets with dry-
       const skillText = fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8");
       assert.ok(skillText.includes("npx slim-pm"));
       assert.equal(skillText.includes("<skill-dir>"), false);
+      assert.equal(skillText.includes("If installed via npm, you can also invoke"), false);
     }
 
     const mdc = fs.readFileSync(path.join(tmp1, ".cursor", "rules", "slim-pm.mdc"), "utf8");
     assert.ok(mdc.includes("alwaysApply: false"));
     assert.ok(mdc.includes("npx slim-pm"));
     assert.equal(mdc.includes("<skill-dir>"), false);
+    assert.equal(mdc.includes("If installed via npm, you can also invoke"), false);
 
     // Idempotent skip
     const skip = runCliJson(["install", "--target", "all", "--root", tmp1, "--json"]);
@@ -73,64 +100,144 @@ test("install writes thin SKILL.md and cursor rules across all targets with dry-
   });
 });
 
-test("install warns on legacy portable copies without --force, safely cleans them on --force, and never removes symlinks", () => {
+test("install never deletes legacy directories, user files, or same-named regular files even with --force", () => {
   withTempDir((tmp) => {
-    const skillDir = path.join(tmp, ".agents", "skills", "slim-pm");
+    // Case A: legacy scripts/ & resources/ dirs containing user-added and modified files
+    const w1 = path.join(tmp, "legacy-dirs");
+    const skillDir = path.join(w1, ".agents", "skills", "slim-pm");
     const legacySkill = path.join(skillDir, "SKILL.md");
     const legacyScripts = path.join(skillDir, "scripts");
     const legacyResources = path.join(skillDir, "resources");
     fs.mkdirSync(legacyScripts, { recursive: true });
     fs.mkdirSync(legacyResources, { recursive: true });
     fs.writeFileSync(legacySkill, "# Old Skill\nnode <skill-dir>/scripts/pm.mjs next\n", "utf8");
-    fs.writeFileSync(path.join(legacyScripts, "pm.mjs"), "// legacy runtime\n", "utf8");
-    fs.writeFileSync(path.join(legacyResources, "ui.html"), "<!doctype html>\n", "utf8");
+    fs.writeFileSync(path.join(legacyScripts, "pm.mjs"), "// modified by user\n", "utf8");
+    fs.writeFileSync(path.join(legacyScripts, "custom.js"), "// user helper\n", "utf8");
+    fs.writeFileSync(path.join(legacyResources, "custom.css"), "/* user style */\n", "utf8");
 
-    // Without --force: skips SKILL.md, keeps legacy dirs, emits warnings
-    const nonForce = runCliJson(["install", "--target", "agents", "--root", tmp, "--json"]);
+    const nonForce = runCliJson(["install", "--target", "agents", "--root", w1, "--json"]);
     assert.deepEqual(nonForce.skipped, [legacySkill]);
     assert.deepEqual(nonForce.removed, []);
     assert.equal(nonForce.warnings.length, 2);
-    assert.ok(nonForce.warnings.some((w) => w.includes(legacyScripts)));
-    assert.ok(nonForce.warnings.some((w) => w.includes(legacyResources)));
-    assert.equal(fs.existsSync(legacyScripts), true);
-    assert.equal(fs.existsSync(legacyResources), true);
+    assert.ok(nonForce.warnings.every((w) => w.includes("never auto-deletes")));
 
-    // With --force --dry-run: previews SKILL.md update + legacy dir removals without modifying disk
-    const preview = runCliJson(["install", "--target", "agents", "--root", tmp, "--force", "--dry-run", "--json"]);
-    assert.deepEqual(preview.updated, [legacySkill]);
-    assert.deepEqual(preview.removed, [legacyScripts, legacyResources]);
-    assert.equal(fs.existsSync(legacyScripts), true);
-    assert.equal(fs.existsSync(legacyResources), true);
+    // --force --dry-run touches nothing on disk
+    const dryForce = runCliJson(["install", "--target", "agents", "--root", w1, "--force", "--dry-run", "--json"]);
+    assert.deepEqual(dryForce.updated, [legacySkill]);
+    assert.deepEqual(dryForce.removed, []);
     assert.ok(fs.readFileSync(legacySkill, "utf8").includes("<skill-dir>"));
 
-    // With --force: updates SKILL.md and removes legacy scripts/ and resources/
-    const applied = runCliJson(["install", "--target", "agents", "--root", tmp, "--force", "--json"]);
-    assert.deepEqual(applied.updated, preview.updated);
-    assert.deepEqual(applied.removed, preview.removed);
-    assert.equal(fs.existsSync(legacyScripts), false);
-    assert.equal(fs.existsSync(legacyResources), false);
-    assert.deepEqual(fs.readdirSync(skillDir), ["SKILL.md"]);
-    const updatedSkill = fs.readFileSync(legacySkill, "utf8");
-    assert.ok(updatedSkill.includes("npx slim-pm"));
-    assert.equal(updatedSkill.includes("<skill-dir>"), false);
+    // --force updates SKILL.md only and preserves all legacy/user files intact
+    const applied = runCliJson(["install", "--target", "agents", "--root", w1, "--force", "--json"]);
+    assert.deepEqual(applied.updated, [legacySkill]);
+    assert.deepEqual(applied.removed, []);
+    assert.equal(applied.warnings.length, 2);
+    assert.equal(fs.readFileSync(path.join(legacyScripts, "pm.mjs"), "utf8"), "// modified by user\n");
+    assert.equal(fs.readFileSync(path.join(legacyScripts, "custom.js"), "utf8"), "// user helper\n");
+    assert.equal(fs.readFileSync(path.join(legacyResources, "custom.css"), "utf8"), "/* user style */\n");
+    assert.ok(fs.readFileSync(legacySkill, "utf8").includes("npx slim-pm"));
 
-    // Symlink safety: a symlinked scripts/ dir is never deleted even with --force
-    const outsideDir = path.join(tmp, "external-scripts");
-    fs.mkdirSync(outsideDir, { recursive: true });
-    fs.writeFileSync(path.join(outsideDir, "keep.txt"), "do not delete\n", "utf8");
-    let symlinkCreated = false;
-    try {
-      fs.symlinkSync(outsideDir, legacyScripts, process.platform === "win32" ? "junction" : "dir");
-      symlinkCreated = true;
-    } catch (err) {
-      if (process.platform !== "win32" || err.code !== "EPERM") throw err;
+    // Case B: scripts and resources are regular files (not directories)
+    const w2 = path.join(tmp, "regular-files");
+    const skillDir2 = path.join(w2, ".agents", "skills", "slim-pm");
+    fs.mkdirSync(skillDir2, { recursive: true });
+    fs.writeFileSync(path.join(skillDir2, "scripts"), "regular file scripts\n", "utf8");
+    fs.writeFileSync(path.join(skillDir2, "resources"), "regular file resources\n", "utf8");
+
+    const fileRes = runCliJson(["install", "--target", "agents", "--root", w2, "--force", "--json"]);
+    assert.equal(fileRes.created.length, 1);
+    assert.deepEqual(fileRes.removed, []);
+    assert.equal(fileRes.warnings.length, 2);
+    assert.ok(fileRes.warnings.every((w) => w.includes("non-directory")));
+    assert.equal(fs.readFileSync(path.join(skillDir2, "scripts"), "utf8"), "regular file scripts\n");
+    assert.equal(fs.readFileSync(path.join(skillDir2, "resources"), "utf8"), "regular file resources\n");
+  });
+});
+
+test("install blocks ancestor symlinks/junctions and unsafe target file types even with --force", () => {
+  withTempDir((tmp) => {
+    const outside = path.join(tmp, "outside");
+    fs.mkdirSync(outside, { recursive: true });
+    fs.writeFileSync(path.join(outside, "sentinel.txt"), "keep\n", "utf8");
+
+    // Ancestor directory symlinks / Windows Junctions across agents, claude, skills, slim-pm, cursor
+    const ancestorCases = [
+      { name: "agents-root", target: "agents", parentRel: [], linkName: ".agents" },
+      { name: "claude-root", target: "claude", parentRel: [], linkName: ".claude" },
+      { name: "skills-dir", target: "agents", parentRel: [".agents"], linkName: "skills" },
+      { name: "slim-pm-dir", target: "agents", parentRel: [".agents", "skills"], linkName: "slim-pm" },
+      { name: "cursor-root", target: "cursor", parentRel: [], linkName: ".cursor" },
+      { name: "cursor-rules", target: "cursor", parentRel: [".cursor"], linkName: "rules" }
+    ];
+
+    for (const c of ancestorCases) {
+      const ws = path.join(tmp, c.name);
+      const linkParent = path.join(ws, ...c.parentRel);
+      fs.mkdirSync(linkParent, { recursive: true });
+      const linked = tryDirSymlink(outside, path.join(linkParent, c.linkName));
+      if (!linked) continue;
+
+      const res = runCliJson(["install", "--target", c.target, "--root", ws, "--force", "--json"]);
+      assert.deepEqual(res.created, [], c.name);
+      assert.deepEqual(res.updated, [], c.name);
+      assert.equal(res.skipped.length, 1, c.name);
+      assert.ok(res.warnings.some((w) => /symbolic link or junction/i.test(w)), c.name);
+      assert.equal(fs.existsSync(path.join(outside, "SKILL.md")), false, c.name);
+      assert.equal(fs.existsSync(path.join(outside, "slim-pm.mdc")), false, c.name);
+      assert.equal(fs.readFileSync(path.join(outside, "sentinel.txt"), "utf8"), "keep\n", c.name);
     }
-    if (symlinkCreated) {
-      const symRes = runCliJson(["install", "--target", "agents", "--root", tmp, "--force", "--json"]);
-      assert.deepEqual(symRes.removed, []);
-      assert.equal(symRes.warnings.length, 1);
-      assert.match(symRes.warnings[0], /symbolic links/i);
-      assert.equal(fs.existsSync(path.join(outsideDir, "keep.txt")), true);
+
+    // Target file is a directory (must skip safely even with --force)
+    const dirTargetWs = path.join(tmp, "dir-target");
+    fs.mkdirSync(path.join(dirTargetWs, ".agents", "skills", "slim-pm", "SKILL.md"), { recursive: true });
+    fs.mkdirSync(path.join(dirTargetWs, ".cursor", "rules", "slim-pm.mdc"), { recursive: true });
+    const dirTargetRes = runCliJson(["install", "--target", "agents,cursor", "--root", dirTargetWs, "--force", "--json"]);
+    assert.deepEqual(dirTargetRes.created, []);
+    assert.deepEqual(dirTargetRes.updated, []);
+    assert.equal(dirTargetRes.skipped.length, 2);
+    assert.ok(dirTargetRes.warnings.every((w) => /not a regular file/i.test(w)));
+
+    // Target file is a live symlink or broken symlink (when file symlinks are permitted)
+    const symFileWs = path.join(tmp, "sym-file");
+    const symSkillDir = path.join(symFileWs, ".agents", "skills", "slim-pm");
+    fs.mkdirSync(symSkillDir, { recursive: true });
+    const externalFile = path.join(outside, "external.md");
+    fs.writeFileSync(externalFile, "external content\n", "utf8");
+    const liveLink = path.join(symSkillDir, "SKILL.md");
+    if (tryFileSymlink(externalFile, liveLink)) {
+      const liveRes = runCliJson(["install", "--target", "agents", "--root", symFileWs, "--force", "--json"]);
+      assert.deepEqual(liveRes.updated, []);
+      assert.deepEqual(liveRes.skipped, [liveLink]);
+      assert.ok(liveRes.warnings.some((w) => /symbolic link/i.test(w)));
+      assert.equal(fs.readFileSync(externalFile, "utf8"), "external content\n");
+
+      // Broken symlink
+      fs.unlinkSync(externalFile);
+      const brokenRes = runCliJson(["install", "--target", "agents", "--root", symFileWs, "--force", "--json"]);
+      assert.deepEqual(brokenRes.updated, []);
+      assert.deepEqual(brokenRes.skipped, [liveLink]);
+      assert.ok(brokenRes.warnings.some((w) => /symbolic link/i.test(w)));
     }
+  });
+});
+
+test("install protects active PACKAGE_ROOT when invoked from an old portable copy", () => {
+  withTempDir((tmp) => {
+    const portableDir = path.join(tmp, ".agents", "skills", "slim-pm");
+    fs.mkdirSync(portableDir, { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, "package.json"), path.join(portableDir, "package.json"));
+    fs.copyFileSync(path.join(REPO_ROOT, "SKILL.md"), path.join(portableDir, "SKILL.md"));
+    fs.cpSync(path.join(REPO_ROOT, "scripts"), path.join(portableDir, "scripts"), { recursive: true });
+    fs.cpSync(path.join(REPO_ROOT, "resources"), path.join(portableDir, "resources"), { recursive: true });
+
+    const portablePm = path.join(portableDir, "scripts", "pm.mjs");
+    const res = runCliJson(["install", "--target", "agents", "--root", tmp, "--force", "--json"], portablePm);
+    assert.deepEqual(res.created, []);
+    assert.deepEqual(res.updated, []);
+    assert.deepEqual(res.removed, []);
+    assert.deepEqual(res.skipped, [path.join(portableDir, "SKILL.md")]);
+    assert.ok(res.warnings.some((w) => /overlaps active slim-pm runtime/i.test(w)));
+    assert.equal(fs.existsSync(portablePm), true);
+    assert.equal(fs.existsSync(path.join(portableDir, "resources", "ui.html")), true);
   });
 });

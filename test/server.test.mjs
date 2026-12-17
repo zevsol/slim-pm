@@ -567,6 +567,20 @@ test("P6.4 command center APIs preview installs and decisions before applying", 
       assert.equal(installApply.body.created.length, installPreview.body.created.length);
       assert.equal(fs.existsSync(path.join(installDir, "SKILL.md")), true);
 
+      // Web UI forced install shares CLI safety policy: preserves legacy dirs and warns
+      const legacyDir = path.join(installDir, "scripts");
+      fs.mkdirSync(legacyDir, { recursive: true });
+      fs.writeFileSync(path.join(legacyDir, "user.js"), "// keep\n", "utf8");
+      const forcePreview = await post("/api/install/preview", { targets: ["agents"], global: false, force: true });
+      assert.equal(forcePreview.status, 200);
+      assert.deepEqual(forcePreview.body.removed, []);
+      assert.ok(forcePreview.body.warnings.some((w) => w.includes("never auto-deletes")));
+      const forceApply = await post("/api/install/apply", {
+        targets: ["agents"], global: false, force: true, previewId: forcePreview.body.previewId
+      });
+      assert.equal(forceApply.status, 200);
+      assert.equal(fs.readFileSync(path.join(legacyDir, "user.js"), "utf8"), "// keep\n");
+
       const globalCursor = await post("/api/install/preview", { targets: ["cursor"], global: true, force: false });
       assert.equal(globalCursor.status, 400);
 

@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
 import { VALID_INSTALL_TARGETS } from "./util.mjs";
-import { PACKAGE_ROOT, writeFileAtomic } from "./fs-paths.mjs";
+import { PACKAGE_ROOT, pathIsInside, writeFileAtomic } from "./fs-paths.mjs";
 
 export function normalizeInstallRequest(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -54,7 +54,9 @@ function parseSkillMarkdown(raw) {
 }
 
 function normalizeSkillCommands(text) {
-  return text.replace(/node <skill-dir>\/scripts\/pm\.mjs/g, "npx slim-pm");
+  return text
+    .replace(/node <skill-dir>\/scripts\/pm\.mjs/g, "npx slim-pm")
+    .replace(/^> If installed via npm, you can also invoke any command as `npx slim-pm <cmd>`\.\r?\n/gm, "");
 }
 
 function renderThinSkill(skillRaw) {
@@ -134,28 +136,130 @@ async function resolveAutoTargets(baseDir, isGlobal) {
   return ["agents"];
 }
 
-function writeManagedFile(destPath, content, opts) {
-  const { force, dryRun, summary, sourcePath } = opts;
-  if (sourcePath && path.resolve(sourcePath) === path.resolve(destPath)) {
-    summary.skipped.push(destPath);
-    return;
-  }
-  const exists = fs.existsSync(destPath);
-  if (exists && !force) {
-    summary.skipped.push(destPath);
-    return;
-  }
-  if (!dryRun) {
-    writeFileAtomic(destPath, content);
-  }
-  if (exists) {
-    summary.updated.push(destPath);
-  } else {
-    summary.created.push(destPath);
+function tryRealpath(targetPath) {
+  try {
+    return fs.realpathSync(targetPath);
+  } catch (err) {
+    if (err && (err.code === "ENOENT" || err.code === "ENOTDIR")) return null;
+    throw err;
   }
 }
 
-function handleLegacyPortableDirs(destDir, { force, dryRun, summary }) {
+function isSameOrInside(parent, target) {
+  const p = process.platform === "win32" ? path.resolve(parent).toLowerCase() : path.resolve(parent);
+  const t = process.platform === "win32" ? path.resolve(target).toLowerCase() : path.resolve(target);
+  return p === t || pathIsInside(p, t);
+}
+
+function inspectSafeInstallPath(baseDir, relativeSegments, sourcePath) {
+  const destFile = path.join(baseDir, ...relativeSegments);
+  const destDir = path.dirname(destFile);
+  const realBase = tryRealpath(baseDir);
+  if (!realBase) {
+    return { ok: false, destFile, destDir, reason: `Base directory "${baseDir}" does not exist; skipping "${destFile}".` };
+  }
+
+  let current = baseDir;
+  for (const segment of relativeSegments.slice(0, -1)) {
+    current = path.join(current, segment);
+    let stat;
+    try {
+      stat = fs.lstatSync(current);
+    } catch (err) {
+      if (err && err.code === "ENOENT") break;
+      throw err;
+    }
+    if (stat.isSymbolicLink()) {
+      return {
+        ok: false,
+        destFile,
+        destDir,
+        reason: `Skipping "${destFile}": ancestor path "${current}" is a symbolic link or junction.`
+      };
+    }
+    if (!stat.isDirectory()) {
+      return {
+        ok: false,
+        destFile,
+        destDir,
+        reason: `Skipping "${destFile}": ancestor path "${current}" exists and is not a directory.`
+      };
+    }
+    const realCurrent = tryRealpath(current);
+    if (!realCurrent || !isSameOrInside(realBase, realCurrent)) {
+      return {
+        ok: false,
+        destFile,
+        destDir,
+        reason: `Skipping "${destFile}": ancestor path "${current}" resolves outside "${baseDir}".`
+      };
+    }
+  }
+
+  const realPkgRoot = tryRealpath(PACKAGE_ROOT) || path.resolve(PACKAGE_ROOT);
+  const realDestDir = tryRealpath(destDir);
+  if (realDestDir && isSameOrInside(realDestDir, realPkgRoot)) {
+    return {
+      ok: false,
+      destFile,
+      destDir,
+      isSelfPackage: true,
+      reason: `Skipping "${destFile}": target directory overlaps active slim-pm runtime "${PACKAGE_ROOT}".`
+    };
+  }
+
+  let fileStat = null;
+  try {
+    fileStat = fs.lstatSync(destFile);
+  } catch (err) {
+    if (!err || err.code !== "ENOENT") throw err;
+  }
+
+  if (fileStat) {
+    if (fileStat.isSymbolicLink()) {
+      return {
+        ok: false,
+        destFile,
+        destDir,
+        reason: `Skipping "${destFile}": target file is a symbolic link (or broken symlink).`
+      };
+    }
+    if (!fileStat.isFile()) {
+      return {
+        ok: false,
+        destFile,
+        destDir,
+        reason: `Skipping "${destFile}": target exists and is not a regular file.`
+      };
+    }
+    const realDest = tryRealpath(destFile);
+    if (!realDest || !isSameOrInside(realBase, realDest)) {
+      return {
+        ok: false,
+        destFile,
+        destDir,
+        reason: `Skipping "${destFile}": target resolves outside "${baseDir}".`
+      };
+    }
+    const realSource = sourcePath ? tryRealpath(sourcePath) : null;
+    if (
+      (realSource && isSameOrInside(realSource, realDest) && isSameOrInside(realDest, realSource)) ||
+      (sourcePath && path.resolve(sourcePath) === path.resolve(destFile))
+    ) {
+      return {
+        ok: false,
+        destFile,
+        destDir,
+        isSelfPackage: true,
+        reason: `Skipping "${destFile}": target is the active source SKILL.md.`
+      };
+    }
+  }
+
+  return { ok: true, exists: Boolean(fileStat), destFile, destDir };
+}
+
+function inspectLegacyPortableDirs(destDir, warnings) {
   for (const dirName of ["scripts", "resources"]) {
     const legacyPath = path.join(destDir, dirName);
     let stat;
@@ -166,21 +270,20 @@ function handleLegacyPortableDirs(destDir, { force, dryRun, summary }) {
       throw err;
     }
     if (stat.isSymbolicLink()) {
-      summary.warnings.push(
-        `Skipping legacy "${legacyPath}": symbolic links are never removed automatically; remove it manually if no longer needed.`
+      warnings.push(
+        `Detected symbolic link at "${legacyPath}"; left untouched (slim-pm install never deletes symlinks or legacy directories).`
       );
       continue;
     }
-    if (!force) {
-      summary.warnings.push(
-        `Found legacy portable directory "${legacyPath}". Route X installs a thin SKILL.md only; re-run with --force to remove legacy copies or delete it manually.`
+    if (!stat.isDirectory()) {
+      warnings.push(
+        `Detected non-directory entry at "${legacyPath}"; left untouched.`
       );
       continue;
     }
-    if (!dryRun) {
-      fs.rmSync(legacyPath, { recursive: true, force: true });
-    }
-    summary.removed.push(legacyPath);
+    warnings.push(
+      `Detected legacy directory "${legacyPath}". Route X installs a thin SKILL.md only and never auto-deletes directories; verify no custom files exist and remove it manually if no longer needed.`
+    );
   }
 }
 
@@ -215,17 +318,28 @@ export async function installSkill(paths, flags) {
     warnings: []
   };
 
+  // Phase 1: Read-only validation and execution planning across all targets.
+  const plannedWrites = [];
   for (const target of targets) {
     if (target === "agents" || target === "claude") {
       const folderName = target === "agents" ? ".agents" : ".claude";
-      const destDir = path.join(baseDir, folderName, "skills", "slim-pm");
-      writeManagedFile(path.join(destDir, "SKILL.md"), thinSkillContent, {
-        force,
-        dryRun,
-        summary,
-        sourcePath: skillSrcPath
-      });
-      handleLegacyPortableDirs(destDir, { force, dryRun, summary });
+      const check = inspectSafeInstallPath(baseDir, [folderName, "skills", "slim-pm", "SKILL.md"], skillSrcPath);
+      if (!check.ok) {
+        summary.skipped.push(check.destFile);
+        summary.warnings.push(check.reason);
+        summary.targets.push(target);
+        continue;
+      }
+      if (check.exists && !force) {
+        summary.skipped.push(check.destFile);
+      } else {
+        plannedWrites.push({
+          action: check.exists ? "update" : "create",
+          destFile: check.destFile,
+          content: thinSkillContent
+        });
+      }
+      inspectLegacyPortableDirs(check.destDir, summary.warnings);
       summary.targets.push(target);
       continue;
     }
@@ -235,13 +349,43 @@ export async function installSkill(paths, flags) {
         summary.warnings.push('Skipping "cursor": .cursor/rules/ is project-scoped (omit --global to install for Cursor).');
         continue;
       }
-      const rulePath = path.join(paths.rootDir, ".cursor", "rules", "slim-pm.mdc");
-      writeManagedFile(rulePath, renderCursorRule(skillRaw), {
-        force,
-        dryRun,
-        summary
-      });
+      const check = inspectSafeInstallPath(paths.rootDir, [".cursor", "rules", "slim-pm.mdc"], null);
+      if (!check.ok) {
+        summary.skipped.push(check.destFile);
+        summary.warnings.push(check.reason);
+        summary.targets.push(target);
+        continue;
+      }
+      if (check.exists && !force) {
+        summary.skipped.push(check.destFile);
+      } else {
+        plannedWrites.push({
+          action: check.exists ? "update" : "create",
+          destFile: check.destFile,
+          content: renderCursorRule(skillRaw)
+        });
+      }
       summary.targets.push(target);
+    }
+  }
+
+  // Phase 2: Execute planned writes (or populate dry-run summary without touching disk).
+  for (const op of plannedWrites) {
+    if (dryRun) {
+      if (op.action === "update") summary.updated.push(op.destFile);
+      else summary.created.push(op.destFile);
+      continue;
+    }
+    try {
+      writeFileAtomic(op.destFile, op.content);
+      if (op.action === "update") summary.updated.push(op.destFile);
+      else summary.created.push(op.destFile);
+    } catch (err) {
+      const completed = [...summary.created, ...summary.updated];
+      const completedNote = completed.length > 0 ? ` Already written: ${completed.join(", ")}.` : "";
+      throw new Error(
+        `Failed to write "${op.destFile}": ${err instanceof Error ? err.message : String(err)}.${completedNote}`
+      );
     }
   }
 
