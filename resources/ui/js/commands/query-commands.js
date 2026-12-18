@@ -1,4 +1,4 @@
-import { quoteCli } from "../base/cli-text.js";
+import { DEFAULT_CLI_PREFIX, formatCliCommand, quoteCli } from "../base/cli-text.js";
 import { STATUS_KEYS } from "../base/constants.js";
 import { statusLabel } from "../base/i18n.js";
 import { flattenNodes } from "../model/selectors.js";
@@ -18,7 +18,7 @@ const labels = {
   ccNextCopy: "ccCopyPrompt",
 };
 
-export function createQueryCommands({ document, t, getTasks, getLanguage, request, applyList, closeDialog, copyText, setCommandCenterError }) {
+export function createQueryCommands({ document, t, getTasks, getLanguage, getCliPrefix = () => DEFAULT_CLI_PREFIX, request, applyList, closeDialog, copyText, setCommandCenterError }) {
   function renderLabels() {
     setTextLabels(document, labels, t);
     document.getElementById("ccNextPrompt").setAttribute("aria-label", t("ccGeneratePrompt"));
@@ -36,13 +36,14 @@ export function createQueryCommands({ document, t, getTasks, getLanguage, reques
 
   function updatePreview() {
     const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
-    const listCmd = ["npx slim-pm list"];
-    if (document.getElementById("ccListStatus").value !== "all") listCmd.push(document.getElementById("ccListStatus").value);
-    if (document.getElementById("ccListPriority").value !== "all") listCmd.push("--priority " + document.getElementById("ccListPriority").value);
-    if (document.getElementById("ccListTag").value) listCmd.push("--tag " + quoteCli(document.getElementById("ccListTag").value));
-    if (document.getElementById("ccListSearch").value.trim()) listCmd.push("--search " + quoteCli(document.getElementById("ccListSearch").value.trim()));
-    setTxt("ccListCmd", listCmd.join(" "));
-    setTxt("ccNextCmd", "npx slim-pm next --json");
+    const prefix = getCliPrefix();
+    const listArgs = [];
+    if (document.getElementById("ccListStatus").value !== "all") listArgs.push(document.getElementById("ccListStatus").value);
+    if (document.getElementById("ccListPriority").value !== "all") listArgs.push("--priority " + document.getElementById("ccListPriority").value);
+    if (document.getElementById("ccListTag").value) listArgs.push("--tag " + quoteCli(document.getElementById("ccListTag").value));
+    if (document.getElementById("ccListSearch").value.trim()) listArgs.push("--search " + quoteCli(document.getElementById("ccListSearch").value.trim()));
+    setTxt("ccListCmd", formatCliCommand(prefix, "list", ...listArgs));
+    setTxt("ccNextCmd", formatCliCommand(prefix, "next", "--json"));
   }
 
   function updateListPreview() {

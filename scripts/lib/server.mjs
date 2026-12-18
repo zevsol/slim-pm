@@ -127,17 +127,60 @@ function detectImageContentType(buf, fileName = "") {
   return "application/octet-stream";
 }
 
-function loadUiHtml(defaultLang = "auto", csrfToken = "") {
+const VALID_CLI_PREFIXES = new Set(["./node_modules/.bin/slim-pm", "slim-pm", "npx slim-pm"]);
+
+function hasCliBin(dir, platform) {
+  const candidates = platform === "win32" ? ["slim-pm.cmd", "slim-pm.exe", "slim-pm.ps1", "slim-pm"] : ["slim-pm"];
+  for (const name of candidates) {
+    const filePath = path.join(dir, name);
+    try {
+      if (!fs.statSync(filePath).isFile()) continue;
+      if (platform !== "win32") fs.accessSync(filePath, fs.constants.X_OK);
+      return true;
+    } catch {
+      // Ignore missing, broken, or non-executable entries.
+    }
+  }
+  return false;
+}
+
+function isTransientRunnerBinDir(dir) {
+  const normalized = String(dir || "").replace(/\\/g, "/").toLowerCase();
+  return (
+    /(?:^|\/)_npx(?:\/|$)/.test(normalized) ||
+    (/(?:^|\/)dlx(?:\/|$)/.test(normalized) && normalized.endsWith("/node_modules/.bin"))
+  );
+}
+
+export function detectDefaultCliPrefix(rootDir, envPath = process.env.PATH, platform = process.platform) {
+  if (rootDir && hasCliBin(path.join(rootDir, "node_modules", ".bin"), platform)) {
+    return "./node_modules/.bin/slim-pm";
+  }
+  const delimiter = platform === "win32" ? ";" : ":";
+  const pathDirs = String(envPath || "")
+    .split(delimiter)
+    .map((entry) => entry.trim().replace(/^["']|["']$/g, ""))
+    .filter(Boolean);
+  for (const dir of pathDirs) {
+    if (isTransientRunnerBinDir(dir)) continue;
+    if (hasCliBin(dir, platform)) return "slim-pm";
+  }
+  return "npx slim-pm";
+}
+
+function loadUiHtml(defaultLang = "auto", csrfToken = "", defaultCliPrefix = "slim-pm") {
   const uiPath = path.join(RESOURCES_DIR, "ui.html");
   if (!fs.existsSync(uiPath)) {
     return `<!doctype html><html><body style="font-family:system-ui;padding:24px;"><h2>slim-pm</h2><p>Missing UI template: ${uiPath}</p></body></html>`;
   }
   const safeLang = defaultLang === "zh" || defaultLang === "en" ? defaultLang : "auto";
   const safeToken = String(csrfToken || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  const safePrefix = VALID_CLI_PREFIXES.has(defaultCliPrefix) ? defaultCliPrefix : "slim-pm";
   return fs
     .readFileSync(uiPath, "utf8")
     .replace(/data-default-lang="[^"]*"/, `data-default-lang="${safeLang}"`)
-    .replace(/data-csrf="[^"]*"/, `data-csrf="${safeToken}"`);
+    .replace(/data-csrf="[^"]*"/, `data-csrf="${safeToken}"`)
+    .replace(/data-cli-prefix="[^"]*"/, `data-cli-prefix="${safePrefix}"`);
 }
 
 function assertSafePostRequest(req, expectedToken, expectedPort) {
@@ -230,7 +273,7 @@ export function startUiServer(paths, port = 4173, allowFallback = false, default
   const routes = {
     "GET /": (_req, res) => {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end(loadUiHtml(defaultLang, csrfToken));
+      res.end(loadUiHtml(defaultLang, csrfToken, detectDefaultCliPrefix(paths.rootDir)));
     },
     "GET /assets/ui/*": (_req, res, _reqUrl, rawPath) => {
       if (!rawPath.startsWith(UI_ASSET_PREFIX)) {

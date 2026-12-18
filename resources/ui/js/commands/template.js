@@ -63,10 +63,17 @@ export const commandCenterTemplate = `
 
         <div class="cc-cmd-pane">
           <div id="ccError" class="form-err" role="alert"></div>
+          <div class="cc-runner-bar">
+            <div class="cc-runner-row">
+              <label id="ccPrefixLabel" for="ccCliPrefix" class="cc-runner-label">CLI runner</label>
+              <select id="ccCliPrefix" class="ctrl cc-runner-select mono"></select>
+            </div>
+            <p id="ccPrefixHint" class="cc-runner-hint"></p>
+          </div>
 
           <section class="cc-section cc-panel active" data-cc-panel="add" aria-labelledby="ccAddHeading">
             <div class="cc-cli-bar">
-              <code id="ccAddCmd" class="cc-cli-code mono">npx slim-pm add root "New Task"</code>
+              <code id="ccAddCmd" class="cc-cli-code mono">slim-pm add root "New Task"</code>
               <button class="btn ghost" type="button" data-cc-copy-cmd="ccAddCmd"></button>
             </div>
             <h3 id="ccAddHeading">Add Task / Stage</h3>
@@ -85,7 +92,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="set" aria-labelledby="ccSetHeading">
             <div class="cc-cli-bar">
-              <code id="ccSetCmd" class="cc-cli-code mono">npx slim-pm set P1.1 doing</code>
+              <code id="ccSetCmd" class="cc-cli-code mono">slim-pm set P1.1 doing</code>
               <button class="btn ghost" type="button" data-cc-copy-cmd="ccSetCmd"></button>
             </div>
             <h3 id="ccSetHeading">Set Status</h3>
@@ -102,7 +109,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="edit" aria-labelledby="ccEditHeading">
             <div class="cc-cli-bar">
-              <code id="ccEditCmd" class="cc-cli-code mono">npx slim-pm edit P1.1</code>
+              <code id="ccEditCmd" class="cc-cli-code mono">slim-pm edit P1.1</code>
               <button class="btn ghost" type="button" data-cc-copy-cmd="ccEditCmd"></button>
             </div>
             <h3 id="ccEditHeading">Edit Task</h3>
@@ -122,7 +129,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="split" aria-labelledby="ccSplitHeading">
             <div class="cc-cli-bar">
-              <code id="ccSplitCmd" class="cc-cli-code mono">npx slim-pm split P1.1 "Sub 1" "Sub 2"</code>
+              <code id="ccSplitCmd" class="cc-cli-code mono">slim-pm split P1.1 "Sub 1" "Sub 2"</code>
               <button class="btn ghost" type="button" data-cc-copy-cmd="ccSplitCmd"></button>
             </div>
             <h3 id="ccSplitHeading">Split Task</h3>
@@ -135,7 +142,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="remove" aria-labelledby="ccRemoveHeading">
             <div class="cc-cli-bar">
-              <code id="ccRemoveCmd" class="cc-cli-code mono">npx slim-pm remove P1.1</code>
+              <code id="ccRemoveCmd" class="cc-cli-code mono">slim-pm remove P1.1</code>
               <button class="btn ghost" type="button" data-cc-copy-cmd="ccRemoveCmd"></button>
             </div>
             <h3 id="ccRemoveHeading">Remove Task</h3>
@@ -148,7 +155,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="next" aria-labelledby="ccNextHeading">
             <div class="cc-cli-bar">
-              <code id="ccNextCmd" class="cc-cli-code mono">npx slim-pm next --json</code>
+              <code id="ccNextCmd" class="cc-cli-code mono">slim-pm next --json</code>
               <button id="ccCopyNextCmd" class="btn ghost" type="button" data-cc-copy-cmd="ccNextCmd"></button>
             </div>
             <h3 id="ccNextHeading">Next AI prompt</h3><p id="ccNextHint" class="cc-hint"></p>
@@ -158,7 +165,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="list" aria-labelledby="ccListHeading">
             <div class="cc-cli-bar">
-              <code id="ccListCmd" class="cc-cli-code mono">npx slim-pm list</code>
+              <code id="ccListCmd" class="cc-cli-code mono">slim-pm list</code>
               <button class="btn ghost" type="button" data-cc-copy-cmd="ccListCmd"></button>
             </div>
             <h3 id="ccListHeading">Filter &amp; List</h3>
@@ -175,7 +182,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="install" aria-labelledby="ccInstallHeading">
             <div class="cc-cli-bar">
-              <code id="ccInstallCmd" class="cc-cli-code mono">npx slim-pm install --target agents</code>
+              <code id="ccInstallCmd" class="cc-cli-code mono">slim-pm install --target agents</code>
               <button id="ccCopyInstallCmd" class="btn ghost" type="button" data-cc-copy-cmd="ccInstallCmd"></button>
             </div>
             <h3 id="ccInstallHeading">Install</h3>
@@ -196,7 +203,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="build" aria-labelledby="ccBuildHeading">
             <div class="cc-cli-bar">
-              <code id="ccBuildCmd" class="cc-cli-code mono">npx slim-pm build</code>
+              <code id="ccBuildCmd" class="cc-cli-code mono">slim-pm build</code>
               <button id="ccCopyBuildCmd" class="btn ghost" type="button" data-cc-copy-cmd="ccBuildCmd"></button>
             </div>
             <h3 id="ccBuildHeading">Build check</h3><p id="ccBuildHint" class="cc-hint"></p>
@@ -206,7 +213,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="init" aria-labelledby="ccInitHeading">
             <div class="cc-cli-bar">
-              <code id="ccInitCmd" class="cc-cli-code mono">npx slim-pm init</code>
+              <code id="ccInitCmd" class="cc-cli-code mono">slim-pm init</code>
               <button class="btn ghost" type="button" data-cc-copy-cmd="ccInitCmd"></button>
             </div>
             <h3 id="ccInitHeading">Initialize Project</h3>
@@ -220,7 +227,7 @@ export const commandCenterTemplate = `
 
           <section class="cc-section cc-panel" data-cc-panel="ui" aria-labelledby="ccUiHeading">
             <div class="cc-cli-bar">
-              <code id="ccUiCmd" class="cc-cli-code mono">npx slim-pm ui --port 4173</code>
+              <code id="ccUiCmd" class="cc-cli-code mono">slim-pm ui --port 4173</code>
               <button class="btn ghost" type="button" data-cc-copy-cmd="ccUiCmd"></button>
             </div>
             <h3 id="ccUiHeading">Web Console Launch</h3>

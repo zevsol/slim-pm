@@ -13,11 +13,18 @@
 ### 第 1 步 — 安装
 
 ```bash
-npx slim-pm install
+npm i -g slim-pm && slim-pm install
 ```
 
-- 自动识别工作区中的 `.agents/`、`.claude/` 或 `.cursor/` 目录（若均不存在则默认安装至 `.agents/skills/slim-pm/`）。
-- 同样支持通过 GitHub 直接免注册运行（`npx github:zevsol/slim-pm install`）或社区 Skill 安装器（`npx skills add zevsol/slim-pm`），也可直接运行 `npx slim-pm init`。
+| 安装形态 | 适用场景 | 安装与接入 | CLI 调用方式 |
+|---|---|---|---|
+| **全局 CLI（推荐）** | 任意语言仓库（Python、Go、Rust、Java 等）与离线 / 受限沙盒中的 AI 助手 | `npm i -g slim-pm && slim-pm install` | `slim-pm <cmd>` |
+| **项目本地依赖** | Node.js 单项目（免全局安装，按仓库锁定版本） | `npm i -D slim-pm && ./node_modules/.bin/slim-pm install` | `./node_modules/.bin/slim-pm <cmd>` |
+| **免安装直跑（`npx`）** | 临时体验或一次性初始化 | `npx slim-pm install`（或 `npx github:zevsol/slim-pm install`） | `npx slim-pm <cmd>` |
+
+- `slim-pm install` 仅写入轻量 `SKILL.md`（`.agents/` 或 `.claude/`）或 `.cursor/rules/slim-pm.mdc`，会自动识别工作区中的 Agent 目录（若均不存在则默认安装至 `.agents/skills/slim-pm/`）。
+- 写入的规则会指引 AI 按优先级调用命令：`./node_modules/.bin/slim-pm` > `slim-pm` > `npx slim-pm`；若未安装 CLI，会提示你先运行 `npm i -g slim-pm`（严禁 AI 手改 `tasks.json`）。
+- 同样支持社区 Skill 安装器（`npx skills add zevsol/slim-pm`），或直接运行 `slim-pm init`。
 
 ### 第 2 步 — 告诉你的 AI
 
@@ -28,7 +35,7 @@ npx slim-pm install
 人类用户无需记忆复杂命令——随时打开 `docs/project/roadmap.markmap.md` 查看自动折叠的进度脑图，或启动内置本地网页控制台鼠标点选操作：
 
 ```bash
-npx slim-pm ui
+slim-pm ui
 ```
 
 ## 为什么选择 `slim-pm`？
@@ -50,39 +57,44 @@ npx slim-pm ui
 <details>
 <summary>CLI 命令参考（供 AI 助手与进阶用户查阅）</summary>
 
+> 可按需使用 `./node_modules/.bin/slim-pm`、全局 `slim-pm` 或 `npx slim-pm` 调用。
+
 ```bash
-# 安装 Skill / 规则到 AI 助手目录
-npx slim-pm install [--target auto|agents|claude|cursor|all] [--global] [--force] [--dry-run]
+# 安装轻量 Skill / 规则到 AI 助手目录
+slim-pm install [--target auto|agents|claude|cursor|all] [--global] [--force] [--dry-run]
 
 # 在当前工作区初始化 docs/project/
-npx slim-pm init [--project "My App"] [--force]
+slim-pm init [--project "My App"] [--force]
 
 # 获取未阻塞的下一批任务（AI 专用紧凑 JSON）
-npx slim-pm next --json
+slim-pm next --json
 
 # 打印完整任务树（支持按状态 / 优先级 / 标签 / 关键词组合过滤）
-npx slim-pm list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag ui] [--search auth]
+slim-pm list [todo|doing|review|done|blocked|dropped] [--priority P0|P1|P2] [--tag ui] [--search auth]
 
 # 添加子任务（自动顺延编号：P1 -> P1.1, P1.2...）
-npx slim-pm add P1 "实现认证流程" --priority P0 --depends P1.1 --tags auth,api --doc "docs/auth.md" --note "JWT + 冒烟测试"
+slim-pm add P1 "实现认证流程" --priority P0 --depends P1.1 --tags auth,api --doc "docs/auth.md" --note "JWT + 冒烟测试"
 
 # 编辑任意任务（标题、标签、关联文档、优先级、备注、折叠）
-npx slim-pm edit P1.1 --tags auth,core --doc "DEC-002" --note "更新范围说明"
+slim-pm edit P1.1 --tags auth,core --doc "DEC-002" --note "更新范围说明"
 
 # 删除任务（含子任务或被依赖时需加 --force）
-npx slim-pm remove P1.3 [--force]
+slim-pm remove P1.3 [--force]
 
 # 更新叶子任务状态 / 优先级 / 依赖并重编译脑图
-npx slim-pm set P1.1 done --note "本地验证通过"
+slim-pm set P1.1 review --note "本地验证通过"
 
 # 将粗粒度叶子任务拆分为多个编号子任务
-npx slim-pm split P1.2 "编写接口测试" "验证构建"
+slim-pm split P1.2 "编写接口测试" "验证构建"
 
 # 校验 tasks.json 并重新生成 roadmap.markmap.md
-npx slim-pm build
+slim-pm build
+
+# 运行只读项目健康与文档守卫体检
+slim-pm doctor [--json] [--strict]
 
 # 启动零依赖本地单页控制台（默认 http://127.0.0.1:4173）
-npx slim-pm ui [--port 4173]
+slim-pm ui [--port 4173]
 ```
 
 全局参数：`--root <workspacePath>`、`--dir <subpath>`（默认 `docs/project`）、`-h`/`--help`、`-v`/`--version`。

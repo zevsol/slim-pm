@@ -64,14 +64,24 @@ test("install writes thin SKILL.md and cursor rules across all targets with dry-
       assert.equal(fs.existsSync(path.join(skillDir, "scripts")), false);
       assert.equal(fs.existsSync(path.join(skillDir, "resources")), false);
       const skillText = fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8");
+      assert.ok(skillText.includes("./node_modules/.bin/slim-pm"));
+      assert.ok(skillText.includes("slim-pm <cmd>"));
       assert.ok(skillText.includes("npx slim-pm"));
+      assert.ok(skillText.includes("npm i -g slim-pm"));
+      assert.ok(skillText.includes("npm i -D slim-pm"));
+      assert.match(skillText, /Never hand-edit.*tasks\.json/i);
       assert.equal(skillText.includes("<skill-dir>"), false);
       assert.equal(skillText.includes("If installed via npm, you can also invoke"), false);
     }
 
     const mdc = fs.readFileSync(path.join(tmp1, ".cursor", "rules", "slim-pm.mdc"), "utf8");
     assert.ok(mdc.includes("alwaysApply: false"));
+    assert.ok(mdc.includes("./node_modules/.bin/slim-pm"));
+    assert.ok(mdc.includes("slim-pm <cmd>"));
     assert.ok(mdc.includes("npx slim-pm"));
+    assert.ok(mdc.includes("npm i -g slim-pm"));
+    assert.ok(mdc.includes("npm i -D slim-pm"));
+    assert.match(mdc, /Never hand-edit.*tasks\.json/i);
     assert.equal(mdc.includes("<skill-dir>"), false);
     assert.equal(mdc.includes("If installed via npm, you can also invoke"), false);
 

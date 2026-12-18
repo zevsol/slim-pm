@@ -86,6 +86,7 @@ const decisions = createDecisionsView({
 });
 const commandCenter = createCommandCenter({
   document, origin: location.origin, t, dialogs, getProject: project.snapshot, getLanguage: () => language,
+  defaultCliPrefix: document.documentElement.dataset.cliPrefix,
   request: api.request, writeActions, applyList: navigation.applyList, copyText: feedback.copyText, toast: feedback.toast
 });
 const decisionDialog = createDecisionDialog({

@@ -55,7 +55,7 @@ function parseSkillMarkdown(raw) {
 
 function normalizeSkillCommands(text) {
   return text
-    .replace(/node <skill-dir>\/scripts\/pm\.mjs/g, "npx slim-pm")
+    .replace(/node <skill-dir>\/scripts\/pm\.mjs/g, "slim-pm")
     .replace(/^> If installed via npm, you can also invoke any command as `npx slim-pm <cmd>`\.\r?\n/gm, "");
 }
 

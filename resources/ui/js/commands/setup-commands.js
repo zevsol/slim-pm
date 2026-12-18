@@ -1,4 +1,4 @@
-import { quoteCli } from "../base/cli-text.js";
+import { DEFAULT_CLI_PREFIX, formatCliCommand, quoteCli } from "../base/cli-text.js";
 import { setTextLabels } from "../shared/dom.js";
 
 const labels = {
@@ -24,7 +24,7 @@ const labels = {
   ccUiLangLabel: "ccUiLang",
 };
 
-export function createSetupCommands({ document, t, getProject, origin, request, rebuild, toast, setCommandCenterError }) {
+export function createSetupCommands({ document, t, getProject, getCliPrefix = () => DEFAULT_CLI_PREFIX, origin, request, rebuild, toast, setCommandCenterError }) {
   let previewId = "";
   let previewOptionsKey = "";
 
@@ -48,19 +48,20 @@ export function createSetupCommands({ document, t, getProject, origin, request, 
 
   function updatePreview() {
     const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    const prefix = getCliPrefix();
     setTxt("ccInstallCmd", buildInstallCliString());
-    setTxt("ccBuildCmd", "npx slim-pm build");
+    setTxt("ccBuildCmd", formatCliCommand(prefix, "build"));
 
-    const initCmd = ["npx slim-pm init"];
-    if (document.getElementById("ccInitProject").value.trim()) initCmd.push("--project " + quoteCli(document.getElementById("ccInitProject").value.trim()));
-    if (document.getElementById("ccInitForce").checked) initCmd.push("--force");
-    setTxt("ccInitCmd", initCmd.join(" "));
+    const initArgs = [];
+    if (document.getElementById("ccInitProject").value.trim()) initArgs.push("--project " + quoteCli(document.getElementById("ccInitProject").value.trim()));
+    if (document.getElementById("ccInitForce").checked) initArgs.push("--force");
+    setTxt("ccInitCmd", formatCliCommand(prefix, "init", ...initArgs));
 
     const uiPort = document.getElementById("ccUiPort").value || "4173";
     const uiLang = document.getElementById("ccUiLang").value || "auto";
-    const uiCmd = ["npx slim-pm ui", "--port " + uiPort];
-    if (uiLang !== "auto") uiCmd.push("--lang " + uiLang);
-    setTxt("ccUiCmd", uiCmd.join(" "));
+    const uiArgs = ["--port " + uiPort];
+    if (uiLang !== "auto") uiArgs.push("--lang " + uiLang);
+    setTxt("ccUiCmd", formatCliCommand(prefix, "ui", ...uiArgs));
   }
 
   function updateInstallScope() {
@@ -80,11 +81,10 @@ export function createSetupCommands({ document, t, getProject, origin, request, 
 
   function buildInstallCliString() {
     const opts = installOptions();
-    const parts = ["npx slim-pm install"];
-    parts.push("--target " + (opts.targets.length > 0 ? opts.targets.join(",") : "auto"));
-    if (opts.global) parts.push("--global");
-    if (opts.force) parts.push("--force");
-    return parts.join(" ");
+    const args = ["--target " + (opts.targets.length > 0 ? opts.targets.join(",") : "auto")];
+    if (opts.global) args.push("--global");
+    if (opts.force) args.push("--force");
+    return formatCliCommand(getCliPrefix(), "install", ...args);
   }
 
   function clearInstallPreview() {
