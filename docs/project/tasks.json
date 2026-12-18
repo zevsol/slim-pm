@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "slim-pm",
-  "updatedAt": "2026-12-17T17:41:18.952+08:00",
+  "updatedAt": "2026-12-18T20:12:26.131+08:00",
   "tasks": [
     {
       "id": "P1",
@@ -1555,8 +1555,8 @@
       "id": "P8.23",
       "parent": "P8",
       "title": "薄 SKILL.md/.mdc 单源版本标记与 doctor 说明书滞后检测",
-      "status": "todo",
-      "note": "落地 Q4 方案 1：1) 保持程序运行时与薄 SKILL.md 各自单一真源（由 package.json 唯一维护版本号，杜绝人工双份维护）；2) install 写入薄 SKILL.md（metadata.version）与 Cursor .mdc 时自动注入当前 CLI 版本；3) doctor 对比当前 CLI 版本与已安装项目/全局 SKILL.md/.mdc 版本，落后时输出温和提醒（run slim-pm install --force）并补全单测",
+      "status": "done",
+      "note": "Implemented P8.23; switched Windows --root quoting to strict safe-char allowlist (blocks $ and Unicode smart quotes via manualProjectGuidance), split multi-scope update commands onto separate lines for CMD compatibility; verified check, 90/90 tests, pack & build",
       "priority": "P1",
       "dependsOn": [
         "P8.20"
@@ -1697,6 +1697,19 @@
         "cli",
         "install",
         "test",
+        "release"
+      ]
+    },
+    {
+      "id": "P8.32",
+      "parent": "P8",
+      "title": "规范运行时资源、开发素材与用户数据的边界，收紧 npm 发布清单并补齐打包回归检查",
+      "status": "todo",
+      "note": "当前 resources/ 整目录发布，F2 预览图、设计说明和多尺寸导出会随包安装。盘点并记录资源归属与新增文件放置规则，保留设计原件，将品牌源稿、预览、宣传图和开发样例移出发布范围。npm 包仅含程序、离线 UI、正式使用的 Logo/Favicon、模板、薄 Skill 源文件及必要说明和许可证。install 仅写目标规则，init 仅生成项目资料，不向用户项目复制运行资源。验收：自动核对 npm pack --dry-run --json 的必需与禁入清单，覆盖误收素材和遗漏运行文件，记录包体变化；用隔离解包验证 CLI、初始化和离线 UI 资源可用。与 P7.8 目录迁移、P9.11 图标接入、P8.31 安装验收衔接，不重复实施。",
+      "priority": "P1",
+      "tags": [
+        "packaging",
+        "assets",
         "release"
       ]
     },
