@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const PACKAGE_ROOT = path.resolve(__dirname, "../..");
 export const RESOURCES_DIR = path.resolve(PACKAGE_ROOT, "resources");
-const FALLBACK_VERSION = "0.1.0";
+export const UNKNOWN_VERSION = "unknown";
 const WINDOWS_RENAME_RETRY_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
 const WINDOWS_RENAME_RETRIES = 3;
 const renameDelay = new Int32Array(new SharedArrayBuffer(4));
@@ -22,9 +22,9 @@ export function getPackageVersion() {
       }
     }
   } catch {
-    // Fall back when executed outside the npm package (e.g. copied skill dir).
+    // Fall back when package.json is unavailable or invalid.
   }
-  return FALLBACK_VERSION;
+  return UNKNOWN_VERSION;
 }
 
 function renameWithRetry(tmpPath, targetPath) {

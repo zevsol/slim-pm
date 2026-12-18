@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { VALID_STATUSES, STATUS_META, fail, normalizePriority, parseFlags } from "./util.mjs";
-import { getPackageVersion, resolvePaths } from "./fs-paths.mjs";
+import { UNKNOWN_VERSION, getPackageVersion, resolvePaths } from "./fs-paths.mjs";
 import { checkExpectedVersion, loadData, buildTree, getReadyLeaves, serializeNextPayload } from "./tasks-core.mjs";
 import { initProject, buildMarkmap, applySetStatus, applyAddTask, applyEditTask, applyRemoveTask, applySplitTask } from "./tasks-ops.mjs";
 import { detectImportFormat, parseMarkdownImport, parseJsonImport, applyImportTasks } from "./import.mjs";
@@ -52,7 +52,9 @@ function printTree(tree, filters = {}) {
 }
 
 function printHelp() {
-  console.log(`slim-pm v${getPackageVersion()} — Zero-dependency PM + Doc Guard for AI Coding Agents
+  const version = getPackageVersion();
+  const versionLabel = version && version !== UNKNOWN_VERSION ? ` v${version}` : " (version unknown)";
+  console.log(`slim-pm${versionLabel} — Zero-dependency PM + Doc Guard for AI Coding Agents
 
 Usage:
   slim-pm <command> [args] [options]

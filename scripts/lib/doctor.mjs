@@ -2,6 +2,7 @@ import { doctorCheck } from "./util.mjs";
 import { inspectTasks } from "./tasks-core.mjs";
 import { inspectMarkmapSync } from "./markmap.mjs";
 import { inspectDocLineCaps, inspectDocLinks, inspectDecisionFormat } from "./docs.mjs";
+import { inspectInstalledSkills } from "./skill-meta.mjs";
 
 const MIN_NODE_MAJOR = 18;
 
@@ -9,7 +10,8 @@ const projectChecks = [
   { id: "doc-line-caps", inspect: inspectDocLineCaps },
   { id: "doc-links", inspect: inspectDocLinks, requiresTasks: true },
   { id: "decisions-format", inspect: inspectDecisionFormat },
-  { id: "markmap-sync", inspect: inspectMarkmapSync, requiresTasks: true }
+  { id: "markmap-sync", inspect: inspectMarkmapSync, requiresTasks: true },
+  { id: "skill-version", inspect: inspectInstalledSkills }
 ];
 
 export function runDoctor(paths, strict) {
